@@ -48,6 +48,7 @@ say "release $(. /etc/openwrt_release; echo "$DISTRIB_RELEASE"), nft $(nft --ver
 
 # ── the backend as installed, and v1.30.0's cut beside it ────────────────────
 cp -R /src/trafficctl/files/. /
+cp -R /src/trafficctl/files-telegram/. /
 mkdir -p "$W/legacy"
 cp -R /legacy/usr/libexec/trafficctl "$W/legacy/"
 L="$W/legacy/trafficctl"

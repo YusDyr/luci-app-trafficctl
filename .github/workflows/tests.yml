@@ -49,8 +49,8 @@ jobs:
         run: bash tests/test_history_ui.sh
       - name: Postinst parity tests
         run: bash tests/test_postinst_parity.sh
-      # trafficctl/Makefile lists its files by name; this compares the list
-      # with trafficctl/files/ and pins the relationship of the two packages.
+      # trafficctl/Makefile copies trafficctl/files/ and files-telegram/ whole;
+      # this pins the two trees, their modes and the package relationships.
       - name: Package split tests
         run: bash tests/test_package_split.sh
       # po2lmo.py reimplements a C tool whose output is consumed by a hash

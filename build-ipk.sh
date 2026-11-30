@@ -16,8 +16,6 @@ TG_NAME="trafficctl-telegram"
 SH_NAME="trafficctl-shaper"
 WF_NAME="trafficctl-wifi"
 FL_NAME="trafficctl-full"
-# The bot's files under trafficctl/files (Package/trafficctl-telegram/install).
-TG_FILES="usr/share/ucode/trafficctl/telegram.uc usr/libexec/trafficctl/trafficctl-telegram.uc etc/init.d/trafficctl-telegram"
 TCTL_ROOT="$(dirname "$0")"
 SRC="$TCTL_ROOT/${PKG_NAME}"
 BACKEND_SRC="$TCTL_ROOT/${BE_NAME}"
@@ -229,14 +227,12 @@ EOF
 chmod +x "$BE_CTRL/postinst" "$BE_CTRL/prerm"
 
 # ── trafficctl-telegram: the bot ───────────────────────────────────────────
-# The files of Package/trafficctl-telegram/install in trafficctl/Makefile,
-# moved out of the backend's tree.
+# The tree under trafficctl/files-telegram, as Package/trafficctl-telegram/install
+# in trafficctl/Makefile copies it.
 TG_STAGE="$WORKDIR/telegram"
 TG_DATA="$TG_STAGE/data"
-for f in $TG_FILES; do
-    mkdir -p "$TG_DATA/$(dirname "$f")"
-    mv "$BE_DATA/$f" "$TG_DATA/$f"
-done
+mkdir -p "$TG_DATA"
+cp -a "$BACKEND_SRC/files-telegram/"* "$TG_DATA/"
 chmod +x "$TG_DATA/usr/libexec/trafficctl/"* "$TG_DATA/etc/init.d/"*
 
 TG_CTRL="$TG_STAGE/control"

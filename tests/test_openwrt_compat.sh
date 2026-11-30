@@ -168,12 +168,12 @@ fi
 # The hotplug hooks are sourced by hotplug-call, not run, and are installed
 # with INSTALL_DATA: no exec bit to check there.
 for script in $(ls "$F"/etc/init.d/* "$F"/etc/uci-defaults/*) "$F/www/cgi-bin/trafficctl-metrics" \
-              "$F/usr/sbin/trafficctl" "$F/usr/libexec/trafficctl/trafficctl-telegram.uc"; do
+              "$F/usr/sbin/trafficctl" "$F-telegram/usr/libexec/trafficctl/trafficctl-telegram.uc"; do
     assert_ok "executable: ${script#"$F"/}" test -x "$script"
 done
 # rpcd-mod-ucode loads the plugin as a script: it needs no execute bit.
 assert_ok "rpcd plugin present" test -f "$REPO_ROOT/luci-app-trafficctl/root/usr/share/rpcd/ucode/luci.trafficctl.uc"
-assert_ok "executable: init.d" test -x "$REPO_ROOT/trafficctl/files/etc/init.d/trafficctl-telegram"
+assert_ok "executable: init.d" test -x "$REPO_ROOT/trafficctl/files-telegram/etc/init.d/trafficctl-telegram"
 
 # ── JSON validity ──────────────────────────────────────────────────────────
 

@@ -49,6 +49,7 @@ for m in fs uci ubus; do
 done
 
 cp -R "$SRC/trafficctl/files/." / || die "cannot install the backend"
+cp -R "$SRC/trafficctl/files-telegram/." / || die "cannot install the bot"
 cp -R "$SRC/luci-app-trafficctl/root/." / || die "cannot install the plugin"
 chmod 0755 /usr/sbin/trafficctl /usr/libexec/trafficctl/* /etc/init.d/trafficctl-*
 chmod 0600 /etc/config/trafficctl

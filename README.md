@@ -538,12 +538,14 @@ make package/trafficctl/compile package/luci-app-trafficctl/compile V=s
 
 ### Manual installation
 
-Copy the backend tree (`trafficctl/files/`) and the web interface
+Copy the backend trees (`trafficctl/files/`, and `trafficctl/files-telegram/`
+for the bot) and the web interface
 (`luci-app-trafficctl/root/`, `luci-app-trafficctl/htdocs/`) to the router's
 filesystem, then restart rpcd:
 
 ```sh
 scp -r trafficctl/files/* root@router:/
+scp -r trafficctl/files-telegram/* root@router:/
 scp -r luci-app-trafficctl/root/* root@router:/
 scp -r luci-app-trafficctl/htdocs/luci-static root@router:/www/
 ssh root@router 'chmod +x /usr/sbin/trafficctl /usr/libexec/trafficctl/trafficctl-telegram.uc && /etc/init.d/rpcd restart'
@@ -738,12 +740,12 @@ The frontend talks to a ucode rpcd plugin over ubus, which runs the `trafficctl`
 | `luci-app-trafficctl/htdocs/.../resources/trafficctl/common.js` | Module the views share: status.css loader, rpc declarations, rate formatting |
 | `luci-app-trafficctl/root/usr/share/rpcd/ucode/luci.trafficctl.uc` | rpcd plugin (rpcd-mod-ucode) — JSON-RPC dispatch |
 | `luci-app-trafficctl/root/usr/share/rpcd/acl.d/` | ACL permissions |
-| `trafficctl/Makefile` | Backend package (`trafficctl`), installs everything under `trafficctl/files/` |
+| `trafficctl/Makefile` | Backend packages: `trafficctl` installs `trafficctl/files/`, `trafficctl-telegram` installs `trafficctl/files-telegram/` |
 | `trafficctl/files/usr/sbin/trafficctl` | The backend's CLI (ucode): every monitoring and control command, JSON on stdout |
 | `trafficctl/files/usr/share/ucode/trafficctl/*.uc` | Its modules: lib, net, ctl, report, limit, shape, portfw, cut, history, notify |
-| `trafficctl/files/usr/share/ucode/trafficctl/telegram.uc` | Telegram bot (long polling): commands, device menu, actions (package `trafficctl-telegram`) |
-| `trafficctl/files/usr/libexec/trafficctl/trafficctl-telegram.uc` | The bot's entry point, run by its init script and by `trafficctl telegram` |
-| `trafficctl/files/etc/init.d/trafficctl-telegram` | procd init script for the bot |
+| `trafficctl/files-telegram/usr/share/ucode/trafficctl/telegram.uc` | Telegram bot (long polling): commands, device menu, actions (package `trafficctl-telegram`) |
+| `trafficctl/files-telegram/usr/libexec/trafficctl/trafficctl-telegram.uc` | The bot's entry point, run by its init script and by `trafficctl telegram` |
+| `trafficctl/files-telegram/etc/init.d/trafficctl-telegram` | procd init script for the bot |
 | `trafficctl/files/usr/share/ucode/trafficctl/notify.uc` | Notification events and senders (ubus, hotplug, Telegram, ntfy, webhook, mail) |
 | `trafficctl/files/etc/init.d/trafficctl-notify` | procd init script for the new/known device scan |
 | `trafficctl/files/etc/hotplug.d/iface/99-trafficctl-shapes` | Boot persistence: runs `trafficctl restore` (blocks, limits, shapes, port controls, a kept cut) |

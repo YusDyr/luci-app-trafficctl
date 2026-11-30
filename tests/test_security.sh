@@ -9,7 +9,8 @@
 # shellcheck source=tests/lib/assert.sh
 . "$(dirname "$0")/lib/assert.sh"
 
-BIN="$(cd "$(dirname "$0")/.." && pwd)/trafficctl/files/usr/libexec/trafficctl"
+F="$(cd "$(dirname "$0")/.." && pwd)/trafficctl/files"
+TG="${F%/files}/files-telegram"
 
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
@@ -51,8 +52,8 @@ assert_contains() {
 # ── ucode: one place builds shell command lines ─────────────────────────────
 # lib.uc's run()/lines()/sh() are the only callers of popen() and system(),
 # and every value in their command goes through q(): tests/lib/uc_cmd_lint.py.
-UC_DIR="$BIN/../../share/ucode/trafficctl"
-UC_FILES="$UC_DIR/*.uc $BIN/*.uc $BIN/../../sbin/trafficctl $(dirname "$0")/../luci-app-trafficctl/root/usr/share/rpcd/ucode/luci.trafficctl.uc"
+UC_DIR="$F/usr/share/ucode/trafficctl"
+UC_FILES="$UC_DIR/*.uc $TG/usr/share/ucode/trafficctl/*.uc $TG/usr/libexec/trafficctl/*.uc $F/usr/sbin/trafficctl $(dirname "$0")/../luci-app-trafficctl/root/usr/share/rpcd/ucode/luci.trafficctl.uc"
 LINT="$(dirname "$0")/lib/uc_cmd_lint.py"
 # shellcheck disable=SC2086 # a glob on purpose
 assert_eq "ucode: commands quoted, popen/system only in lib.uc" "" \

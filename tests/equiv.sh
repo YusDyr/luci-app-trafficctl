@@ -231,7 +231,7 @@ cbq() { printf '{"update_id":%s,"callback_query":{"id":"cb%s","data":"%s","messa
 lbot() { timeout 120 setsid sh "$UC_TMP/lbot.sh"; echo "rc=$?"; }
 nbot() {
     ln -sf "$BSTUB/cli" "$W/root/usr/sbin/trafficctl"
-    timeout 120 setsid "$UCODE" -S -L "$UC_LIB" "$UC_REPO/trafficctl/files/usr/libexec/trafficctl/trafficctl-telegram.uc"
+    timeout 120 setsid "$UCODE" -S -L "$UC_LIB" -L "$UC_LIB_TG" "$UC_REPO/trafficctl/files-telegram/usr/libexec/trafficctl/trafficctl-telegram.uc"
     echo "rc=$?"
 }
 # ── end telegram bot ──
@@ -671,6 +671,8 @@ mkdir -p "$L5"
 git -C "$UC_REPO" archive "$LEGACY5_TAG" trafficctl/files | tar -x -C "$L5"
 L5EXEC="$L5/trafficctl/files/usr/libexec/trafficctl"
 cp -R "$UC_REPO/trafficctl/files" "$C/trafficctl/"
+# The bot's tree joins it, as the two packages do on a router.
+cp -R "$UC_REPO/trafficctl/files-telegram/." "$C/trafficctl/files/"
 LEXEC="$L/trafficctl/files/usr/libexec/trafficctl"
 CEXEC="$C/trafficctl/files/usr/libexec/trafficctl"
 # The same rewrites the unit tests apply, pointed at the case's root.
