@@ -376,11 +376,21 @@ staging and `bin/` output of every dependency.
 - **Our packages are never cached:** every path containing `trafficctl` is
   left out on save and skipped on restore, so they are compiled from scratch
   each time.
-- **Not cached:** a feed pinned to a tag rather than a commit (24.10's
-  `base ...;v24.10.6`): `feeds update` runs `git pull` on an existing
-  checkout, which fails on a detached tag, so that feed is cloned fresh and
-  its packages rebuilt every run. A feed on a branch (23.05's `base`) is
-  cached and pulled.
+- **A feed pinned to a tag** (24.10's `src-git-full base ...;v24.10.6`):
+  `feeds update` runs `git pull` on an existing checkout, which fails on a
+  detached tag, so such a feed is not archived. `tests/test_feed_install.sh`
+  therefore runs `tools/sdk-cache.sh pin-tags` first, which rewrites the line
+  to `src-git base ...^<the tag's commit>` (a shallow clone of the same
+  sources). A commit pin is left alone by `feeds update`, so the checkout and
+  the base packages built from it (hostapd, iproute2, ...) carry over; before
+  that, 19 of the 23 minutes of the 24.10.6 feed install job went to
+  rebuilding them. `tools/sdk-entrypoint.sh` (the release and compat builds)
+  is vendored unchanged and still clones that feed fresh. A feed on a branch
+  (23.05's `base`) is cached and pulled.
+- **Logs:** the feed install job prints only the tail of each
+  `make package/<pkg>/compile`, the time it took and the package directories
+  make entered; the full logs are the job's `feed-install-logs-<version>`
+  artifact.
 - **Still slow when warm:** the 25.12 SDK repackages all ~480 kmods on every
   `package/<pkg>/compile`, cached or not (~3 min per package).
 - A run whose cache is broken can be made cold by deleting its entry:

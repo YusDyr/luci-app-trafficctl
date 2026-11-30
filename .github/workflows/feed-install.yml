@@ -107,16 +107,30 @@ jobs:
           # The image runs as buildbot (uid 1000), which writes the cache.
           mkdir -p "$SDK_CACHE"
           sudo chown -R 1000:1000 "$SDK_CACHE"
+          mkdir -p "$RUNNER_TEMP/feed-logs"
+          sudo chown 1000:1000 "$RUNNER_TEMP/feed-logs"
           ret=0
           docker run --rm \
             -v "$PWD:/src:ro" \
             -v "$SDK_CACHE:/sdk-cache" \
+            -v "$RUNNER_TEMP/feed-logs:/feed-logs" \
+            --env TCTL_LOG_DIR=/feed-logs \
             --env SDK_CACHE_DIR=/sdk-cache \
             --env SDK_CACHE_SAVE \
             --entrypoint /bin/sh \
             "${{ matrix.sdk_image }}" \
             /src/tests/test_feed_install.sh /src || ret=$?
           # Back to the runner user, so actions/cache can archive it.
-          sudo chown -R "$(id -u):$(id -g)" "$SDK_CACHE"
+          sudo chown -R "$(id -u):$(id -g)" "$SDK_CACHE" "$RUNNER_TEMP/feed-logs"
           exit "$ret"
+
+      # The full make logs: the job log shows only their tail.
+      - name: Upload the compile logs
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: feed-install-logs-${{ matrix.version }}
+          path: ${{ runner.temp }}/feed-logs/
+          if-no-files-found: ignore
+          retention-days: 14
 
