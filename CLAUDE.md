@@ -207,9 +207,9 @@ chore: bump ESLint config
 ```
 
 - `feat:` → minor version bump (1.2.0 → 1.3.0)
-- `fix:` / `perf:` / `refactor:` / `ci:` → patch version bump (1.3.0 → 1.3.1)
+- `fix:` / `perf:` / `refactor:` → patch version bump (1.3.0 → 1.3.1)
 - `feat!:` or `fix!:` (with `!`) → major version bump
-- `docs:`, `chore:`, `style:` → no release
+- `ci:`, `docs:`, `test:`, `chore:`, `style:` → no release (they ride along in the next release's notes)
 
 **Flow:** merge to main → CI passes → auto-release creates tag + release + IPK. No manual steps.
 
