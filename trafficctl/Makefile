@@ -146,8 +146,8 @@ endef
 define Package/trafficctl-wifi/description
  WiFi support for trafficctl: the WiFi clients with their band and signal,
  and WiFi MAC filtering through the radio's ACL. Pulls in iw and
- hostapd-utils; holds no files of its own. Without hostapd-utils a WiFi block
- is a temporary (one hour) hostapd ban over ubus.
+ hostapd-utils; holds no files of its own. Without this package a WiFi
+ block is a temporary (one hour) hostapd ban over ubus.
 endef
 
 define Package/trafficctl-full/description
