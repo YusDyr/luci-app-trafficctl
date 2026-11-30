@@ -88,9 +88,10 @@ These run as root with parameters that came from a browser, so:
 ## Commits and releases
 
 Conventional Commits, because the release is automatic: `feat:` bumps the minor
-version, `fix:`/`perf:`/`refactor:`/`ci:` the patch, a `!` (e.g. `feat(rpcd)!:`)
-or a `BREAKING CHANGE:` footer the major. `docs:`/`chore:`/`style:` do not
-release.
+version, `fix:`/`perf:`/`refactor:` the patch, a `!` (e.g. `feat(rpcd)!:`)
+or a `BREAKING CHANGE:` footer the major. `ci:`/`docs:`/`test:`/`chore:`/`style:`
+do not release: a change to CI alone ships nothing new to a router. Such
+commits ride along in the next release's notes.
 
 The footer is recognised only at the start of a line, followed by `:` or ` #`
 (`BREAKING-CHANGE:` also works, per the spec). So you can discuss the footer in

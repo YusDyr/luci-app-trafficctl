@@ -136,13 +136,15 @@ jobs:
           SUBJECTS=$(git log "${LATEST_TAG}..HEAD" --pretty=format:"%s" 2>/dev/null || git log --pretty=format:"%s")
           FULL_MSGS=$(git log "${LATEST_TAG}..HEAD" --pretty=format:"%s%n%b" 2>/dev/null || git log --pretty=format:"%s%n%b")
 
-          # Determine bump type
+          # Determine bump type. ci: is not here: a change to CI alone ships
+          # nothing new to a router, and it rides along in the next release's
+          # notes under Other.
           BUMP="none"
           if echo "$SUBJECTS" | grep -qE '^feat(\(.+\))?!:|^fix(\(.+\))?!:' || echo "$FULL_MSGS" | grep -qE '^BREAKING[ -]CHANGE(:| #)'; then
             BUMP="major"
           elif echo "$SUBJECTS" | grep -qE '^feat(\(.+\))?:'; then
             BUMP="minor"
-          elif echo "$SUBJECTS" | grep -qE '^fix(\(.+\))?:|^perf(\(.+\))?:|^refactor(\(.+\))?:|^ci(\(.+\))?:'; then
+          elif echo "$SUBJECTS" | grep -qE '^fix(\(.+\))?:|^perf(\(.+\))?:|^refactor(\(.+\))?:'; then
             BUMP="patch"
           fi
           echo "bump=$BUMP" >> "$GITHUB_OUTPUT"
