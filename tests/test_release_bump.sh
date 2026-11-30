@@ -78,11 +78,11 @@ BREAKING CHANGE: gone'
 # ── Prose that merely mentions the footer must NOT produce a major ──────────
 # Would have failed before: the search was unanchored, so any of these shipped
 # a major release. The commit that fixed this workflow tripped it on itself.
-assert_bump "prose mentioning the footer mid-sentence" patch 'ci: fix the release state machine
+assert_bump "prose mentioning the footer mid-sentence" patch 'fix: correct the release state machine
 BREAKING CHANGE was grepped for in a subject-only commit list, and by spec
 it lives in the footer.'
 
-assert_bump "indented bullet mentioning the footer" patch 'ci: fix the release state machine
+assert_bump "indented bullet mentioning the footer" patch 'fix: correct the release state machine
   - BREAKING CHANGE was grepped for in a subject-only list'
 
 assert_bump "footer name quoted in prose with a colon later" none 'docs: explain versioning
@@ -97,7 +97,11 @@ assert_bump "feat with scope" minor 'feat(ui): add a per-device graph'
 assert_bump "plain fix" patch 'fix: stop leaking the popup'
 assert_bump "perf" patch 'perf: cache the device list'
 assert_bump "refactor is a patch per CONTRIBUTING.md" patch 'refactor: split the shaper helpers'
-assert_bump "ci is a patch per CONTRIBUTING.md" patch 'ci: pin the SDK action'
+assert_bump "ci alone releases nothing" none 'ci: pin the SDK action'
+assert_bump "ci with scope releases nothing" none 'ci(feed-install): keep the base feed in the cache'
+assert_bump "ci next to a fix is still a patch" patch 'ci: pin the SDK action
+
+fix: stop leaking the popup'
 assert_bump "docs alone releases nothing" none 'docs: document the rpcd methods'
 assert_bump "chore alone releases nothing" none 'chore: bump the changelog'
 assert_bump "style alone releases nothing" none 'style: reindent the awk'
