@@ -180,40 +180,13 @@ endef
 define Build/Compile
 endef
 
-# Every file is listed by name rather than globbed. tests/test_package_split.sh
-# compares this list and the one of trafficctl-telegram with the tree under
-# files/, so a new file that is not added here fails the suite instead of
-# going missing from the release.
+# Whole trees are copied, so a new file needs no change here: files/ is the
+# core and files-telegram/ the bot. Git keeps the modes the files install with;
+# the config is installed again at 0600 because it holds the bot and metrics
+# tokens.
 define Package/trafficctl/install
-	$(INSTALL_DIR) $(1)/usr/sbin
-	$(INSTALL_BIN) ./files/usr/sbin/trafficctl $(1)/usr/sbin/
-	$(INSTALL_DIR) $(1)/usr/share/ucode/trafficctl
-	$(INSTALL_DATA) ./files/usr/share/ucode/trafficctl/lib.uc $(1)/usr/share/ucode/trafficctl/
-	$(INSTALL_DATA) ./files/usr/share/ucode/trafficctl/net.uc $(1)/usr/share/ucode/trafficctl/
-	$(INSTALL_DATA) ./files/usr/share/ucode/trafficctl/report.uc $(1)/usr/share/ucode/trafficctl/
-	$(INSTALL_DATA) ./files/usr/share/ucode/trafficctl/ctl.uc $(1)/usr/share/ucode/trafficctl/
-	$(INSTALL_DATA) ./files/usr/share/ucode/trafficctl/notify.uc $(1)/usr/share/ucode/trafficctl/
-	$(INSTALL_DATA) ./files/usr/share/ucode/trafficctl/cut.uc $(1)/usr/share/ucode/trafficctl/
-	$(INSTALL_DATA) ./files/usr/share/ucode/trafficctl/portfw.uc $(1)/usr/share/ucode/trafficctl/
-	$(INSTALL_DATA) ./files/usr/share/ucode/trafficctl/history.uc $(1)/usr/share/ucode/trafficctl/
-	$(INSTALL_DATA) ./files/usr/share/ucode/trafficctl/limit.uc $(1)/usr/share/ucode/trafficctl/
-	$(INSTALL_DATA) ./files/usr/share/ucode/trafficctl/shape.uc $(1)/usr/share/ucode/trafficctl/
-	$(INSTALL_DIR) $(1)/etc/config
+	$(CP) ./files/* $(1)/
 	$(INSTALL_CONF) ./files/etc/config/trafficctl $(1)/etc/config/
-	$(INSTALL_DIR) $(1)/etc/init.d
-	$(INSTALL_BIN) ./files/etc/init.d/trafficctl-cut $(1)/etc/init.d/
-	$(INSTALL_BIN) ./files/etc/init.d/trafficctl-history $(1)/etc/init.d/
-	$(INSTALL_BIN) ./files/etc/init.d/trafficctl-notify $(1)/etc/init.d/
-	$(INSTALL_DIR) $(1)/etc/uci-defaults
-	$(INSTALL_BIN) ./files/etc/uci-defaults/80_trafficctl-notify $(1)/etc/uci-defaults/
-	$(INSTALL_DIR) $(1)/etc/hotplug.d/dhcp
-	$(INSTALL_DATA) ./files/etc/hotplug.d/dhcp/99-trafficctl-newdevice $(1)/etc/hotplug.d/dhcp/
-	$(INSTALL_DIR) $(1)/etc/hotplug.d/iface
-	$(INSTALL_DATA) ./files/etc/hotplug.d/iface/99-trafficctl-shapes $(1)/etc/hotplug.d/iface/
-	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
-	$(INSTALL_DATA) ./files/lib/upgrade/keep.d/trafficctl $(1)/lib/upgrade/keep.d/
-	$(INSTALL_DIR) $(1)/www/cgi-bin
-	$(INSTALL_BIN) ./files/www/cgi-bin/trafficctl-metrics $(1)/www/cgi-bin/
 endef
 
 # The config holds the Telegram bot token and the metrics token, so it must not
@@ -374,12 +347,7 @@ exit 0
 endef
 
 define Package/trafficctl-telegram/install
-	$(INSTALL_DIR) $(1)/usr/share/ucode/trafficctl
-	$(INSTALL_DATA) ./files/usr/share/ucode/trafficctl/telegram.uc $(1)/usr/share/ucode/trafficctl/
-	$(INSTALL_DIR) $(1)/usr/libexec/trafficctl
-	$(INSTALL_BIN) ./files/usr/libexec/trafficctl/trafficctl-telegram.uc $(1)/usr/libexec/trafficctl/
-	$(INSTALL_DIR) $(1)/etc/init.d
-	$(INSTALL_BIN) ./files/etc/init.d/trafficctl-telegram $(1)/etc/init.d/
+	$(CP) ./files-telegram/* $(1)/
 endef
 
 # Dependencies only: the code they enable ships in trafficctl, which checks

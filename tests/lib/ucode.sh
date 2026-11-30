@@ -16,6 +16,8 @@
 
 UC_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 UC_LIB="$UC_REPO/trafficctl/files/usr/share/ucode"
+# The bot's module (package trafficctl-telegram), a tree of its own.
+UC_LIB_TG="$UC_REPO/trafficctl/files-telegram/usr/share/ucode"
 UC_TESTLIB="$UC_REPO/tests/lib"
 UCODE="${UCODE:-${UCODE_PREFIX:+$UCODE_PREFIX/bin/ucode}}"
 UCODE="${UCODE:-$(command -v ucode)}"

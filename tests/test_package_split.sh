@@ -7,11 +7,12 @@
 # luci-app-trafficctl (rpcd plugin, views, menu, ACL, translations). Releases up to 1.28.x shipped all of it as
 # luci-app-trafficctl, releases up to 1.30.x the bot in trafficctl.
 #
-# trafficctl/Makefile lists every file it installs by name, so a file added
-# under trafficctl/files/ and not to the Makefile would build fine and silently
-# go missing from the SDK-built release. This test is what makes that list
-# safe to maintain by hand. It also pins the package relationships the
-# upgrade from the single package depends on.
+# trafficctl/Makefile copies two trees whole: files/ into trafficctl and
+# files-telegram/ into trafficctl-telegram, so a new file needs no Makefile
+# change. This test pins what that relies on: the install sections, which
+# file is in which tree, and the modes git keeps (they are the installed
+# modes). It also pins the package relationships the upgrade from the single
+# package depends on.
 
 # shellcheck source=tests/lib/assert.sh
 . "$(dirname "$0")/lib/assert.sh"
@@ -20,53 +21,46 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BE_MK="$REPO_ROOT/trafficctl/Makefile"
 FE_MK="$REPO_ROOT/luci-app-trafficctl/Makefile"
 
-# ── trafficctl/Makefile installs exactly the tree under files/ ──────────────
-# Between its two packages, each file once.
+# ── trafficctl/Makefile installs the trees under files/ and files-telegram/ ──
 
 mk_define() { awk -v want="define $1" '$0 == want {f=1;next} f&&/^endef/{exit} f' "$BE_MK"; }
-# "<macro> <source path relative to files/> <destination dir>" per installed file.
-listed() {
-    printf '%s\n' "$1" | awk '
-    $1 ~ /^\$\(INSTALL_(BIN|CONF|DATA)\)$/ {
-        src = $2; sub(/^\.\/files\//, "", src)
-        dst = $3; sub(/^\$\(1\)\//, "", dst); sub(/\/$/, "", dst)
-        m = $1; gsub(/[$()]/, "", m)
-        print m, src, dst
-    }'
-}
-TREE=$(cd "$REPO_ROOT/trafficctl/files" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
-ALL=
-for pkg in trafficctl trafficctl-telegram; do
-INSTALL=$(mk_define "Package/$pkg/install")
-assert_eq "trafficctl/Makefile has an install section for $pkg" "yes" "$([ -n "$INSTALL" ] && echo yes || echo no)"
-LISTED=$(listed "$INSTALL")
-ALL="$ALL$LISTED
-"
-[ "$pkg" = trafficctl-telegram ] && assert_eq "trafficctl-telegram installs the bot and nothing else" \
+tree() { (cd "$REPO_ROOT/trafficctl/$1" && find . -type f | sed 's|^\./||' | LC_ALL=C sort); }
+TREE=$(tree files)
+TG_TREE=$(tree files-telegram)
+
+assert_eq "trafficctl copies files/ and installs the config at 0600" \
+    '	$(CP) ./files/* $(1)/
+	$(INSTALL_CONF) ./files/etc/config/trafficctl $(1)/etc/config/' \
+    "$(mk_define Package/trafficctl/install)"
+assert_eq "trafficctl-telegram copies files-telegram/" \
+    '	$(CP) ./files-telegram/* $(1)/' \
+    "$(mk_define Package/trafficctl-telegram/install)"
+assert_eq "files-telegram holds the bot and nothing else" \
     "etc/init.d/trafficctl-telegram
 usr/libexec/trafficctl/trafficctl-telegram.uc
-usr/share/ucode/trafficctl/telegram.uc" "$(printf '%s\n' "$LISTED" | awk '{print $2}' | LC_ALL=C sort)"
+usr/share/ucode/trafficctl/telegram.uc" "$TG_TREE"
+assert_eq "no file is in both trees" "" \
+    "$(printf '%s\n%s\n' "$TREE" "$TG_TREE" | LC_ALL=C sort | uniq -d)"
 
-while read -r macro src dst; do
-    [ -n "$src" ] || continue
-    # Installed at the same path it has under files/.
-    assert_eq "$src: installed to its own directory" "$(dirname "$src")" "$dst"
-    # The destination directory is created before the file is copied into it.
-    assert_eq "$src: INSTALL_DIR for its directory" "1" \
-        "$(printf '%s\n' "$INSTALL" | grep -cFx "	\$(INSTALL_DIR) \$(1)/$dst")"
-    # The mode follows the file: executables with INSTALL_BIN, the config
-    # (which holds the Telegram and metrics tokens) with INSTALL_CONF (0600).
-    if [ "$src" = etc/config/trafficctl ]; then
-        want=INSTALL_CONF
-    elif [ -x "$REPO_ROOT/trafficctl/files/$src" ]; then
-        want=INSTALL_BIN
-    else
-        want=INSTALL_DATA
-    fi
-    assert_eq "$src: installed with $want" "$want" "$macro"
-done <<EOF
-$LISTED
-EOF
+# $(CP) keeps the mode git has, so git must hold the installed modes: the
+# CLI, the init scripts, uci-defaults, the CGI and the bot entry executable,
+# everything else (modules, hotplug, keep.d, the config) not.
+modes() {
+    (cd "$REPO_ROOT/trafficctl/$1" && find . -type f -perm -u+x | sed 's|^\./||' | LC_ALL=C sort)
+}
+assert_eq "executables under files/" \
+    "etc/init.d/trafficctl-cut
+etc/init.d/trafficctl-history
+etc/init.d/trafficctl-notify
+etc/uci-defaults/80_trafficctl-notify
+usr/sbin/trafficctl
+www/cgi-bin/trafficctl-metrics" "$(modes files)"
+assert_eq "executables under files-telegram/" \
+    "etc/init.d/trafficctl-telegram
+usr/libexec/trafficctl/trafficctl-telegram.uc" "$(modes files-telegram)"
+for t in files files-telegram; do
+    assert_eq "git records the same executables under $t" "$(modes "$t")" \
+        "$(git -C "$REPO_ROOT" ls-files -s "trafficctl/$t" | awk '$1 == "100755" {sub("^trafficctl/'"$t"'/", "", $4); print $4}' | LC_ALL=C sort)"
 done
 
 # The code they enable is in trafficctl, which checks for the tools at run
@@ -76,30 +70,25 @@ for pkg in trafficctl-shaper trafficctl-wifi trafficctl-full; do
         "$(mk_define "Package/$pkg/install" | sed 's/^[[:space:]]*//' | grep -v '^$')"
 done
 
-assert_eq "every file under trafficctl/files is installed by one package, and nothing else" \
-    "$TREE" "$(printf '%s' "$ALL" | awk 'NF {print $2}' | LC_ALL=C sort)"
 # 2.0.0 is ucode end to end: the shell scripts of 1.30.x in /usr/libexec are
 # gone, and init.d, hotplug.d, uci-defaults and the CGI are the only shell.
 assert_eq "no shell scripts under usr/libexec/trafficctl" "" \
-    "$(printf '%s\n' "$TREE" | grep -E '^usr/libexec/trafficctl/.*\.sh$')"
-assert_eq "the backend's layout: the CLI, its modules, the bot entry and the hooks" \
+    "$(printf '%s\n%s\n' "$TREE" "$TG_TREE" | grep -E '^usr/libexec/trafficctl/.*\.sh$')"
+assert_eq "the backend's layout: the CLI, its modules and the hooks" \
     "etc/config/trafficctl
 etc/hotplug.d/dhcp/99-trafficctl-newdevice
 etc/hotplug.d/iface/99-trafficctl-shapes
 etc/init.d/trafficctl-cut
 etc/init.d/trafficctl-history
 etc/init.d/trafficctl-notify
-etc/init.d/trafficctl-telegram
 etc/uci-defaults/80_trafficctl-notify
 lib/upgrade/keep.d/trafficctl
-usr/libexec/trafficctl/trafficctl-telegram.uc
 usr/sbin/trafficctl
 www/cgi-bin/trafficctl-metrics" \
     "$(printf '%s\n' "$TREE" | grep -v '^usr/share/ucode/trafficctl/[a-z]*\.uc$')"
 for b in build-ipk.sh build-apk.sh; do
-    assert_eq "$b moves the files of trafficctl-telegram to it" \
-        "$(mk_define Package/trafficctl-telegram/install | awk '$1 ~ /INSTALL_(BIN|DATA)/ {sub(/^\.\/files\//, "", $2); print $2}' | LC_ALL=C sort)" \
-        "$(sed -n 's/^TG_FILES="\(.*\)"$/\1/p' "$REPO_ROOT/$b" | tr ' ' '\n' | LC_ALL=C sort)"
+    assert_eq "$b stages files-telegram/ as trafficctl-telegram" "1" \
+        "$(grep -cF 'cp -a "$BACKEND_SRC/files-telegram/"* "$TG_DATA/"' "$REPO_ROOT/$b")"
 done
 
 assert_eq "the config is the trafficctl conffile" "/etc/config/trafficctl" \

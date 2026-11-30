@@ -27,6 +27,7 @@ die() { echo "live-shape: $*" >&2; exit 2; }
 W=/work
 mkdir -p "$W/ubus" /var/lock /var/run/ubus /tmp/trafficctl /etc/trafficctl
 cp -R "$SRC/trafficctl/files/." / || die "cannot install the backend"
+cp -R "$SRC/trafficctl/files-telegram/." / || die "cannot install the bot"
 
 add() {
     if command -v opkg >/dev/null 2>&1; then

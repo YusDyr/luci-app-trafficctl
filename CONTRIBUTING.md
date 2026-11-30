@@ -30,7 +30,7 @@ npm install && npm run lint
 
 # Shell (hooks, init scripts, the CGI): syntax and static analysis
 F=trafficctl/files
-for f in $F/etc/hotplug.d/*/* $F/etc/init.d/* $F/etc/uci-defaults/* $F/www/cgi-bin/*; do sh -n "$f" || echo "FAIL $f"; done
+for f in $F/etc/hotplug.d/*/* $F/etc/init.d/* $F-telegram/etc/init.d/* $F/etc/uci-defaults/* $F/www/cgi-bin/*; do sh -n "$f" || echo "FAIL $f"; done
 shellcheck -s sh $F/etc/hotplug.d/*/* $F/www/cgi-bin/*
 
 # Tests — see docs/DEVELOPMENT.md for the full list and what each covers.

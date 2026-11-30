@@ -29,6 +29,7 @@ die() { echo "live-ratelimit: $*" >&2; exit 2; }
 W=/work
 mkdir -p "$W/ubus" /var/lock /var/run/ubus /tmp/trafficctl /etc/trafficctl
 cp -R "$SRC/trafficctl/files/." / || die "cannot install the backend"
+cp -R "$SRC/trafficctl/files-telegram/." / || die "cannot install the bot"
 
 # The ubus stand-in needs uloop in ucode.
 add() {

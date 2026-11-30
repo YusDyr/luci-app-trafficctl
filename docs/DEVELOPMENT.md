@@ -82,11 +82,11 @@ make package/trafficctl/compile package/luci-app-trafficctl/compile V=s
 ```
 luci-app-trafficctl/                     # repository
 ├── trafficctl/                          # package trafficctl: the backend
-│   ├── Makefile                         # OpenWrt package build (package.mk, lists every file)
+│   ├── Makefile                         # OpenWrt package build (package.mk, copies files/ and files-telegram/)
 │   └── files/
 │       ├── etc/
 │       │   ├── config/trafficctl        # UCI config (the conffile)
-│       │   ├── init.d/                  # trafficctl-telegram, trafficctl-history, trafficctl-cut
+│       │   ├── init.d/                  # trafficctl-history, trafficctl-cut, trafficctl-notify
 │       │   └── hotplug.d/
 │       │       ├── iface/99-trafficctl-shapes      # Restore on boot (blocks, limits, shapes via `trafficctl restore`)
 │       │       └── dhcp/99-trafficctl-newdevice    # New-device detection: `trafficctl newdevice`
@@ -105,10 +105,12 @@ luci-app-trafficctl/                     # repository
 │       │   ├── history.uc               # Usage history store: flush, keeper, read, periods, prune
 │       │   ├── limit.uc                 # Per-device limiter (netdev tm_ratelimit), its restore
 │       │   └── shape.uc                 # Shaper (tc/HTB, IFB), shapes.json, its restore
-│       ├── usr/libexec/trafficctl/
-│       │   └── trafficctl-telegram.uc   # The bot's process (package trafficctl-telegram)
 │       ├── etc/hotplug.d/, etc/init.d/  # Hooks and procd services: each runs a `trafficctl` command
 │       └── www/cgi-bin/trafficctl-metrics          # Prometheus scrape endpoint
+│   └── files-telegram/                  # package trafficctl-telegram: the bot
+│       ├── etc/init.d/trafficctl-telegram          # procd init script for the bot
+│       ├── usr/libexec/trafficctl/trafficctl-telegram.uc  # The bot's process
+│       └── usr/share/ucode/trafficctl/telegram.uc  # Commands, device menu, actions through the CLI
 ├── luci-app-trafficctl/                 # package luci-app-trafficctl: the web interface
 │   ├── Makefile                         # OpenWrt package build (luci.mk), depends on trafficctl
 │   ├── htdocs/luci-static/resources/view/trafficctl/

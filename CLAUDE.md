@@ -20,11 +20,12 @@ All packages are released in lockstep with the same PKG_VERSION.
 
 - `trafficctl/`: the backend, openwrt/packages style (`package.mk`). Owns the
   helpers, `/etc/config/trafficctl` (the conffile), init.d, hotplug.d, keep.d
-  and the metrics CGI. Its Makefile lists every file by name;
-  `tests/test_package_split.sh` checks that list against `files/`. The same
-  Makefile builds `trafficctl-telegram`, the bot (`telegram.uc`, its entry
-  point and its init script), with `DEPENDS:=+trafficctl +curl`, and since
-  2.2.0 two dependency-only packages with no files: `trafficctl-shaper`
+  and the metrics CGI. Its Makefile copies `files/` whole, and the bot's tree
+  `files-telegram/` into `trafficctl-telegram`, so a new file needs no Makefile
+  change; `tests/test_package_split.sh` pins the two trees and the modes git
+  keeps for them. The same Makefile builds `trafficctl-telegram`, the bot
+  (`telegram.uc`, its entry point and its init script), with
+  `DEPENDS:=+trafficctl +curl`, and since 2.2.0 two dependency-only packages with no files: `trafficctl-shaper`
   (`+tc +kmod-sched-core +kmod-ifb`) and `trafficctl-wifi`
   (`+iw +hostapd-utils`). trafficctl itself no longer depends on tc, iw or
   curl; a table above `Package/trafficctl` says what needs each dependency.
@@ -63,7 +64,7 @@ qualify the WiFi block button.
 
 ```
 trafficctl/
-  Makefile                                  — OpenWrt package Makefile (package.mk, explicit INSTALL_* per file)
+  Makefile                                  — OpenWrt package Makefile (package.mk, $(CP) of files/ and files-telegram/)
   files/usr/sbin/trafficctl                 — ucode CLI: subnets, names, rdns, rdns-refresh, ifaces, bytes, totals, ratelimit-stats, shape-stats, rules, summary, device, metrics, netify, block, unblock, macfilter-add, macfilter-remove, newdevice, restore, cut, portfw, history, ratelimit, shape, notify, telegram, telegram-test
   files/usr/share/ucode/trafficctl/
     lib.uc                                  — Shared ucode helpers, also the command reply, awk field split and nft rule deletion every module uses; its header is the API doc
@@ -76,12 +77,8 @@ trafficctl/
     limit.uc                                — The per-device limiter (netdev tm_ratelimit) and its restore
     shape.uc                                — The shaper (tc/HTB on the LAN device and an IFB), shapes.json and its restore
     notify.uc                               — Notification events (ubus trafficctl.notify, hotplug.d/trafficctl) and senders (telegram, ntfy, webhook, mail); the device scan
-    telegram.uc                             — Telegram bot (package trafficctl-telegram): commands, device menu, actions through the CLI
-  files/usr/libexec/trafficctl/
-    trafficctl-telegram.uc                  — The bot's process (imports lib + telegram only); run by its init script and `trafficctl telegram`
   files/etc/config/trafficctl                — UCI config (conffile, installed 0600)
   files/etc/init.d/
-    trafficctl-telegram                     — procd init script for the bot (package trafficctl-telegram)
     trafficctl-history                      — procd keeper for the history store (`trafficctl history keeper`)
     trafficctl-cut                          — procd keeper for the global cut, `trafficctl cut keeper` (auto-revert + re-assert)
     trafficctl-notify                       — procd service for the new/known device scan (`trafficctl notify watch`), only when wanted
@@ -91,6 +88,10 @@ trafficctl/
     dhcp/99-trafficctl-newdevice            — New device detection via DHCP events: runs `trafficctl newdevice`
   files/lib/upgrade/keep.d/trafficctl       — /etc/trafficctl/ kept across sysupgrade
   files/www/cgi-bin/trafficctl-metrics      — Prometheus scrape endpoint (CGI)
+  files-telegram/                           — package trafficctl-telegram, copied whole
+    usr/share/ucode/trafficctl/telegram.uc  — Telegram bot: commands, device menu, actions through the CLI
+    usr/libexec/trafficctl/trafficctl-telegram.uc — The bot's process (imports lib + telegram only); run by its init script and `trafficctl telegram`
+    etc/init.d/trafficctl-telegram          — procd init script for the bot
 
 luci-app-trafficctl/
   Makefile                                  — OpenWrt package Makefile (LuCI)

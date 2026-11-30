@@ -42,7 +42,7 @@ command -v jq >/dev/null || { echo "FAIL: jq is required" >&2; exit 1; }
 export TCTL_ROOT="$UC_TMP/root"
 export NLOG="$UC_TMP/log"
 export TCTL_UBUS_SOCKET="$UC_TMP/no-ubus.sock"
-FILES="$UC_REPO/trafficctl/files"
+FILES="$UC_REPO/trafficctl/files-telegram"
 ENTRY="$FILES/usr/libexec/trafficctl/trafficctl-telegram.uc"
 TOKEN='7412345678:AAF_test-token_for_bot_tests'
 
@@ -134,7 +134,7 @@ msg() { printf '{"update_id":%s,"message":{"message_id":5,"chat":{"id":4242},"te
 cbq() { jq -cn --arg id "$1" --arg d "$2" '{update_id: ($id | tonumber), callback_query: {id: ("cb" + $id), data: $d, message: {message_id: 77, chat: {id: 4242}}}}'; }
 bot() {   # the bot until the queue runs out; its exit status
     # In a subshell with stderr closed: bash reports a job killed by a signal.
-    ( timeout 60 setsid "$UCODE" -S -L "$UC_LIB" "$ENTRY" > "$NLOG/out" 2>&1; exit $? ) 2>/dev/null
+    ( timeout 60 setsid "$UCODE" -S -L "$UC_LIB" -L "$UC_LIB_TG" "$ENTRY" > "$NLOG/out" 2>&1; exit $? ) 2>/dev/null
     echo $?
 }
 req() { grep "^$1 " "$NLOG/req" | cut -d' ' -f3-; }   # req <method>: the bodies

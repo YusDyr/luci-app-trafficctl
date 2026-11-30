@@ -63,6 +63,7 @@ say "tc $(tc -V 2>&1)"
 
 # ── the backend as installed: current files, v1.30.0 readers beside them ────
 cp -R /src/trafficctl/files/. /
+cp -R /src/trafficctl/files-telegram/. /
 mkdir -p "$W/legacy"
 cp -R /legacy/usr/libexec/trafficctl "$W/legacy/"
 L="$W/legacy/trafficctl"
