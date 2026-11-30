@@ -259,6 +259,7 @@ jobs:
             echo "::error::Could not pull $IMAGE after 3 attempts"
             exit 1
           fi
+          tools/ci/eol-feeds.sh "$IMAGE"
           # Addressed through the version-free aliases both builders create,
           # so this works whether the packages came from this workflow's own
           # build or from the caller's release build.
@@ -300,6 +301,7 @@ jobs:
       matrix:
         version: ["22.03.7", "24.10.6", "25.12.4"]
     steps:
+      - uses: actions/checkout@v6
       - name: Probe ucode, nft and tc
         run: |
           IMAGE="ghcr.io/openwrt/rootfs:x86-64-v${{ matrix.version }}"
@@ -308,6 +310,7 @@ jobs:
             [ "$attempt" = 3 ] && { echo "::error::Could not pull $IMAGE"; exit 1; }
             sleep $((attempt * 5))
           done
+          tools/ci/eol-feeds.sh "$IMAGE"
           sudo modprobe sch_htb || true
           docker run -i --rm --cap-add NET_ADMIN --entrypoint /bin/sh "$IMAGE" -s <<'PROBE' || true
           mkdir -p /var/lock /var/log
@@ -364,6 +367,7 @@ jobs:
             [ "$attempt" = 3 ] && { echo "::error::Could not pull $IMAGE"; exit 1; }
             sleep $((attempt * 5))
           done
+          tools/ci/eol-feeds.sh "$IMAGE"
           # A container cannot load modules; the writers need these.
           for m in sch_htb sch_fq_codel sch_ingress ifb act_mirred cls_u32 \
                    nf_tables nft_limit nft_ct; do
@@ -403,6 +407,7 @@ jobs:
             [ "$attempt" = 3 ] && { echo "::error::Could not pull $IMAGE"; exit 1; }
             sleep $((attempt * 5))
           done
+          tools/ci/eol-feeds.sh "$IMAGE"
           # A container cannot load modules; the cut's prerouting chain needs fib.
           for m in nf_tables nft_fib nft_fib_inet nft_fib_ipv4 nft_fib_ipv6 nft_ct bridge dummy; do
             sudo modprobe "$m" || echo "::warning::no module $m"
@@ -438,6 +443,7 @@ jobs:
             [ "$attempt" = 3 ] && { echo "::error::Could not pull $IMAGE"; exit 1; }
             sleep $((attempt * 5))
           done
+          tools/ci/eol-feeds.sh "$IMAGE"
           # A container cannot load modules.
           for m in nf_tables nft_limit bridge dummy; do
             sudo modprobe "$m" || echo "::warning::no module $m"
@@ -470,6 +476,7 @@ jobs:
             [ "$attempt" = 3 ] && { echo "::error::Could not pull $IMAGE"; exit 1; }
             sleep $((attempt * 5))
           done
+          tools/ci/eol-feeds.sh "$IMAGE"
           # A container cannot load modules.
           for m in sch_htb sch_fq_codel sch_ingress cls_u32 act_mirred ifb bridge dummy; do
             sudo modprobe "$m" || echo "::warning::no module $m"
@@ -501,6 +508,7 @@ jobs:
             [ "$attempt" = 3 ] && { echo "::error::Could not pull $IMAGE"; exit 1; }
             sleep $((attempt * 5))
           done
+          tools/ci/eol-feeds.sh "$IMAGE"
           docker run --rm --tmpfs /work:size=300m,exec \
             -v "$PWD:/src:ro" --entrypoint /bin/sh "$IMAGE" /src/tools/ci/live-rpcd.sh /src
 
@@ -594,6 +602,7 @@ jobs:
             sleep $((attempt * 5))
           done
           [ "$pulled" = "1" ] || { echo "::error::Could not pull $IMAGE after 3 attempts"; exit 1; }
+          tools/ci/eol-feeds.sh "$IMAGE"
           FMT="${{ matrix.format }}"
           # shellcheck disable=SC2086 # OLD_PKGS is a list of package files
           # NET_ADMIN: the old release writes a block and a port pause, which
@@ -644,6 +653,7 @@ jobs:
             sleep $((attempt * 5))
           done
           [ "$pulled" = "1" ] || { echo "::error::Could not pull $IMAGE after 3 attempts"; exit 1; }
+          tools/ci/eol-feeds.sh "$IMAGE"
           docker run --rm \
             --entrypoint /bin/sh \
             -v "$PWD/dist:/dist" \
