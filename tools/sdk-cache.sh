@@ -10,6 +10,7 @@
 #   sdk-cache.sh key <image> <driver>         host: print "<key> <restore-prefix>"
 #   sdk-cache.sh restore <cache-dir>          container, cwd = SDK buildroot
 #   sdk-cache.sh save <cache-dir> [bin-root]  container, cwd = SDK buildroot
+#   sdk-cache.sh pin-tags                     container, cwd = SDK buildroot
 #
 # restore extracts <cache-dir>/sdk-tree.tar over the buildroot and drops a
 # marker first; save archives every file under dl/ feeds/ build_dir/
@@ -58,7 +59,7 @@ excluded() {
 # `git pull --ff-only`. One pinned to a TAG (24.10's `src-git-full base
 # ...;v24.10.6`) is a detached checkout, and that pull fails the update. So a
 # feed without a commit pin whose HEAD is detached is not archived and is
-# cloned fresh every run.
+# cloned fresh every run. `pin-tags` avoids that for the driver that can run it.
 unpinned_detached() {
 	local re='^$' name dir
 	for name in $(awk '/^src-/ { i = 2; while ($i ~ /^--/) i++; if ($(i + 1) !~ /\^/) print $i }' \
@@ -152,6 +153,42 @@ save)
 	echo "sdk-cache: saved $(wc -l < "$tree") + $(wc -l < "$bins") entries," \
 		"$(du -sh "$dir/$TARBALL" | cut -f1), in $((SECONDS - start))s"
 	rm -f "$tree" "$bins"
+	;;
+pin-tags)
+	# Rewrite a feed pinned to a tag (`src-git-full base <url>;v24.10.6`) in
+	# feeds.conf to the commit the tag names (`src-git base <url>^<sha>`). A
+	# checkout pinned to a commit is left alone by `scripts/feeds update`, so
+	# the cache can carry it and every package of that feed keeps its build
+	# state; with the tag, 24.10's base feed was cloned fresh each run and
+	# hostapd, iproute2 and the rest were rebuilt (~19 of 23 minutes). The
+	# commit is the tag's own, so the sources are the same; src-git makes it a
+	# shallow clone instead of the whole openwrt.git history. A tag the remote
+	# does not resolve leaves the line as it was.
+	[ -f feeds.conf ] || { echo "sdk-cache: no feeds.conf in $PWD" >&2; exit 1; }
+	out=$(mktemp)
+	while IFS= read -r line; do
+		if [[ $line =~ ^src-git(-full)?[[:space:]]+([^[:space:]]+)[[:space:]]+([^[:space:]^;]+)\;(v[0-9][^[:space:]]*)$ ]]; then
+			name=${BASH_REMATCH[2]} url=${BASH_REMATCH[3]} tag=${BASH_REMATCH[4]}
+			# GitHub's openwrt/openwrt mirror answers too when git.openwrt.org
+			# is slow; the clone still comes from <url>, and fetching by commit
+			# checks that it is the same one.
+			sha=
+			for remote in "$url" "${url/#https:\/\/git.openwrt.org\/openwrt\//https://github.com/openwrt/}"; do
+				sha=$(timeout 60 git ls-remote "$remote" "refs/tags/$tag^{}" "refs/tags/$tag" 2>/dev/null |
+					awk '$2 ~ /\^\{\}$/ { p = $1 } { a = $1 } END { print (p != "" ? p : a) }') || sha=
+				[[ $sha =~ ^[0-9a-f]{40}$ ]] && break
+			done
+			if [[ $sha =~ ^[0-9a-f]{40}$ ]]; then
+				echo "sdk-cache: feed $name pinned to $tag = $sha" >&2
+				line="src-git $name $url^$sha"
+			else
+				echo "sdk-cache: feed $name: tag $tag not resolved, left as is" >&2
+			fi
+		fi
+		printf '%s\n' "$line"
+	done < feeds.conf > "$out"
+	cat "$out" > feeds.conf
+	rm -f "$out"
 	;;
 *)
 	echo "usage: $0 key <image> <driver> | restore <cache-dir> | save <cache-dir> [bin-root]" >&2

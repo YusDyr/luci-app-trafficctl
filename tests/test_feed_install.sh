@@ -20,6 +20,13 @@
 set -eu
 
 SRC="${1:-/src}"
+
+# CI only: TCTL_LOG_DIR is a directory the job uploads as an artifact. The
+# compile logs are long, so the job log shows only their tail; the full logs
+# end up there whether the run passes or fails.
+if [ -n "${TCTL_LOG_DIR:-}" ]; then
+    trap 'cp /tmp/tctl_*.log "$TCTL_LOG_DIR"/ 2>/dev/null || true' EXIT
+fi
 [ -d "$SRC" ] || { echo "ERROR: source dir $SRC missing"; exit 1; }
 
 # Detect the SDK buildroot — its location varies across openwrt/sdk image versions
@@ -61,6 +68,11 @@ else
     cp feeds.conf.default feeds.conf
 fi
 echo "src-link trafficctl $SRC" >> feeds.conf
+# With the cache, a tag-pinned feed (24.10's base) becomes a commit pin, so
+# its checkout and built packages carry over (tools/sdk-cache.sh pin-tags).
+if [ -n "${SDK_CACHE_DIR:-}" ]; then
+    bash "$SRC/tools/sdk-cache.sh" pin-tags
+fi
 
 echo "--- feeds.conf ---"
 cat feeds.conf
@@ -111,12 +123,18 @@ for pkg in trafficctl luci-app-trafficctl; do
     # status (0), which under set -e would silently hide a genuine build failure.
     # This matters now that the feed-install job is blocking (no continue-on-error).
     # shellcheck disable=SC2086 # CACHE_MAKEARGS is empty or one word
+    start=$(date +%s)
     if ! make $CACHE_MAKEARGS "package/$pkg/compile" V=s -j"$(nproc)" > "/tmp/tctl_compile_$pkg.log" 2>&1; then
         tail -80 "/tmp/tctl_compile_$pkg.log"
         echo "ERROR: make compile of $pkg failed"
         exit 1
     fi
     tail -30 "/tmp/tctl_compile_$pkg.log"
+    # Which other packages this compile went into, and how long it took: a
+    # warm cache should leave the list short.
+    echo "Compiled $pkg in $(( $(date +%s) - start ))s; package dirs make entered:"
+    sed -n "s|^make\[[0-9]*\]: Entering directory '$BUILDROOT/\(.*\)'|\1|p" "/tmp/tctl_compile_$pkg.log" |
+        grep -v trafficctl | sort | uniq -c | sort -rn | head -40
 
     # Verify the build artifact exists. "<name>_<ver>" for ipk, "<name>-<ver>"
     # for apk: a bare "trafficctl*" would also match luci-app-trafficctl.
