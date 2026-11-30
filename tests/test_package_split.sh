@@ -182,9 +182,13 @@ for mk in "$BE_MK" "$FE_MK"; do
     assert_eq "no CONFLICTS in ${mk#"$REPO_ROOT"/}" "0" "$(grep -cE '^[[:space:]]*(LUCI_)?CONFLICTS[[:space:]]*[:+?]?=' "$mk")"
 done
 
+assert_eq "the shared fields are architecture independent" "1" \
+    "$(mk_define Package/trafficctl/Default | grep -cE '^[[:space:]]*PKGARCH:=all$')"
 for pkg in trafficctl trafficctl-shaper trafficctl-wifi trafficctl-telegram trafficctl-full; do
-    assert_eq "$pkg is architecture independent" "1" \
-        "$(mk_define "Package/$pkg" | grep -cE '^[[:space:]]*PKGARCH:=all$')"
+    assert_eq "$pkg takes the shared fields" "1" \
+        "$(mk_define "Package/$pkg" | grep -cFx '  $(call Package/trafficctl/Default)')"
+    assert_eq "$pkg sets no PKGARCH of its own" "0" \
+        "$(mk_define "Package/$pkg" | grep -c 'PKGARCH')"
 done
 assert_eq "trafficctl/Makefile ends with a BuildPackage per package" \
     '$(eval $(call BuildPackage,trafficctl))
