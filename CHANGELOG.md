@@ -79,6 +79,26 @@ rest) are gone.
 
 ---
 
+## [2.3.2] - 2026-11-30
+
+### Other
+- copy the backend trees whole instead of listing files ([#195](https://github.com/YusDyr/luci-app-trafficctl/issues/195)) ([7458986](https://github.com/YusDyr/luci-app-trafficctl/commit/74589869f2ce03a3117662f6d95e37d2b7def683))
+  The bot's three files move to trafficctl/files-telegram/, so each package
+  installs one tree with $(CP): trafficctl copies files/ (plus the config
+  again at 0600), trafficctl-telegram copies files-telegram/. A new file no
+  longer needs a Makefile change, and the openwrt/packages Makefile loses its
+  per-file list.
+- read the 22.03 and 23.05 feeds from archive.openwrt.org ([#196](https://github.com/YusDyr/luci-app-trafficctl/issues/196)) ([a89093b](https://github.com/YusDyr/luci-app-trafficctl/commit/a89093b9a1ad96c4ef4249ce934fb51344d26fd0))
+  downloads.openwrt.org answers 503 "Backend unavailable" for every
+  Packages.gz of 21.02, 22.03 and 23.05, while archive.openwrt.org serves
+  the same files with valid signatures. The rootfs images still name
+  downloads.openwrt.org, so opkg update failed and the live, upgrade and
+  dependency jobs on those releases went red, blocking the release.
+
+**Full Changelog**: https://github.com/YusDyr/luci-app-trafficctl/compare/v2.3.1...v2.3.2
+
+---
+
 ## [2.3.1] - 2026-11-25
 
 ### Bug Fixes
