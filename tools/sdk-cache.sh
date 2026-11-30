@@ -169,13 +169,20 @@ pin-tags)
 	while IFS= read -r line; do
 		if [[ $line =~ ^src-git(-full)?[[:space:]]+([^[:space:]]+)[[:space:]]+([^[:space:]^;]+)\;(v[0-9][^[:space:]]*)$ ]]; then
 			name=${BASH_REMATCH[2]} url=${BASH_REMATCH[3]} tag=${BASH_REMATCH[4]}
-			sha=$(timeout 60 git ls-remote "$url" "refs/tags/$tag^{}" "refs/tags/$tag" 2>/dev/null |
-				awk '$2 ~ /\^\{\}$/ { p = $1 } { a = $1 } END { print (p != "" ? p : a) }')
+			# GitHub's openwrt/openwrt mirror answers too when git.openwrt.org
+			# is slow; the clone still comes from <url>, and fetching by commit
+			# checks that it is the same one.
+			sha=
+			for remote in "$url" "${url/#https:\/\/git.openwrt.org\/openwrt\//https://github.com/openwrt/}"; do
+				sha=$(timeout 60 git ls-remote "$remote" "refs/tags/$tag^{}" "refs/tags/$tag" 2>/dev/null |
+					awk '$2 ~ /\^\{\}$/ { p = $1 } { a = $1 } END { print (p != "" ? p : a) }') || sha=
+				[[ $sha =~ ^[0-9a-f]{40}$ ]] && break
+			done
 			if [[ $sha =~ ^[0-9a-f]{40}$ ]]; then
-				echo "sdk-cache: feed $name pinned to $tag = $sha"
+				echo "sdk-cache: feed $name pinned to $tag = $sha" >&2
 				line="src-git $name $url^$sha"
 			else
-				echo "sdk-cache: feed $name: tag $tag not resolved, left as is"
+				echo "sdk-cache: feed $name: tag $tag not resolved, left as is" >&2
 			fi
 		fi
 		printf '%s\n' "$line"
