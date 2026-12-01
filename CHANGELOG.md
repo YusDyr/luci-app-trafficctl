@@ -79,6 +79,42 @@ rest) are gone.
 
 ---
 
+## [2.4.0] - 2026-12-01
+
+### Features
+- trafficctl --version, and a .tar.xz source archive per release ([#202](https://github.com/YusDyr/luci-app-trafficctl/issues/202)) ([2671c90](https://github.com/YusDyr/luci-app-trafficctl/commit/2671c9086338a51e769f3c3864f003c1c9195181))
+  The openwrt/packages CI runs every executable with --version and looks for
+  PKG_VERSION; trafficctl had no such flag, so the feed needed a
+  test-version.sh that checked nothing. `trafficctl --version` (or `version`)
+  now prints `trafficctl <release>` from lib.uc's VERSION, which the release
+  bump sets with PKG_VERSION.
+
+### Bug Fixes
+- say what a WiFi block is without trafficctl-wifi ([#198](https://github.com/YusDyr/luci-app-trafficctl/issues/198)) ([eaafa07](https://github.com/YusDyr/luci-app-trafficctl/commit/eaafa071ab7a2ef0530e5a01504d7447c3e9ffc2))
+  The trafficctl-wifi description said "Without hostapd-utils a WiFi block
+  is a temporary hostapd ban", but the package depends on hostapd-utils,
+  so with it installed that case cannot happen. The fallback is what a
+  router without trafficctl-wifi gets, so the sentence now says "Without
+  this package". The test reads it from the wifi description itself.
+- turn off the SDK action's shfmt check in the release build ([#203](https://github.com/YusDyr/luci-app-trafficctl/issues/203)) ([8bf885a](https://github.com/YusDyr/luci-app-trafficctl/commit/8bf885af563da8ffbe9b1370277904e7f2e8d5fb))
+  Since #202 "Set the package version" also writes lib.uc, under files/. The
+  action's init format check runs shfmt on files/**/*.init and then fails on
+  any uncommitted change under files/, so the 2.4.0 release build failed on
+  lib.uc. We have no *.init; the ShellCheck job now runs shfmt -sr -s on the
+  init scripts instead.
+
+### Other
+- keep 24.10's base feed in the SDK cache ([#197](https://github.com/YusDyr/luci-app-trafficctl/issues/197)) ([1a5426f](https://github.com/YusDyr/luci-app-trafficctl/commit/1a5426f9e8a7826f7f52578611bfd23e1f8853e6))
+  The 24.10.6 feed install job took 16-24 minutes with an exact cache hit.
+  19 of them went to `make package/trafficctl/compile`, which rebuilt the
+  base packages: the SDK pins base to a tag (`;v24.10.6`), `feeds update`
+  cannot pull a detached tag, so sdk-cache.sh leaves that checkout out of
+  the archive and every run cloned it fresh with new mtimes.
+
+**Full Changelog**: https://github.com/YusDyr/luci-app-trafficctl/compare/v2.3.2...v2.4.0
+
+---
+
 ## [2.3.2] - 2026-11-30
 
 ### Other
