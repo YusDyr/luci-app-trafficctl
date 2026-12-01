@@ -23,7 +23,13 @@ All packages are released in lockstep with the same PKG_VERSION.
   and the metrics CGI. Its Makefile copies `files/` whole, and the bot's tree
   `files-telegram/` into `trafficctl-telegram`, so a new file needs no Makefile
   change; `tests/test_package_split.sh` pins the two trees and the modes git
-  keeps for them. The same Makefile builds `trafficctl-telegram`, the bot
+  keeps for them. The openwrt/packages copy of the Makefile does not copy
+  trees: its CONTRIBUTING.md wants the init scripts, the UCI config,
+  uci-defaults, hotplug and keep.d in the feed's own `files/`, so they are
+  copied there under flat names (`trafficctl-cut.init`, ...) and the program
+  files are installed one per line. The feed CI formats `*.init` with
+  `shfmt -sr -s`, so the init scripts here follow that format
+  (`> /dev/null`, with the space). The same Makefile builds `trafficctl-telegram`, the bot
   (`telegram.uc`, its entry point and its init script), with
   `DEPENDS:=+trafficctl +curl`, and since 2.2.0 two dependency-only packages with no files: `trafficctl-shaper`
   (`+tc +kmod-sched-core +kmod-ifb`) and `trafficctl-wifi`
