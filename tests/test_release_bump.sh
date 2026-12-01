@@ -803,4 +803,16 @@ luci-i18n-trafficctl-zh-cn.apk|luci-i18n-trafficctl-zh-cn
 FIXTURES
 fi
 
+
+# `trafficctl --version` prints lib.uc's VERSION, so it must be the release.
+REPO_ROOT_V="$(cd "$(dirname "$0")/.." && pwd)"
+mk_ver=$(sed -n 's/^PKG_VERSION:=//p' "$REPO_ROOT_V/trafficctl/Makefile")
+uc_ver=$(sed -n "s/^export const VERSION = '\(.*\)';$/\1/p" "$REPO_ROOT_V/trafficctl/files/usr/share/ucode/trafficctl/lib.uc")
+assert_eq "lib.uc VERSION is PKG_VERSION" "$mk_ver" "$uc_ver"
+# Both steps that set PKG_VERSION set it too, and the bump commit adds lib.uc.
+WF="$REPO_ROOT_V/.github/workflows/auto-release.yml"
+assert_eq "auto-release sets VERSION where it sets PKG_VERSION" \
+    "$(grep -c 'sed -i "s/^PKG_VERSION:=' "$WF")" "$(grep -c "sed -i \"s/^export const VERSION = " "$WF")"
+assert_eq "the bump commit adds lib.uc" 1 "$(grep -c '^ *trafficctl/files/usr/share/ucode/trafficctl/lib.uc$' "$WF")"
+
 summary

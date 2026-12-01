@@ -201,6 +201,8 @@ metrics CGI and the package scripts; everything else is ucode.
 
 Releases are **fully automatic**: any `feat:` or `fix:` commit merged to `main` triggers version bump, tag, GitHub Release, and IPK build via `auto-release.yml`.
 
+The bump sets PKG_VERSION in both Makefiles and `VERSION` in `lib.uc` (what `trafficctl --version` prints; `tests/test_release_bump.sh` checks they agree). The release also carries `trafficctl-<version>.tar.xz`, `git archive` of the tag with the top directory `luci-app-trafficctl-<version>/`, the source the openwrt/packages Makefile downloads.
+
 **Commit message format (Conventional Commits):**
 
 ```

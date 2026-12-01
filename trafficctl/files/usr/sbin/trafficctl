@@ -270,6 +270,12 @@ function fallback(cmd, args, msg) {
 }
 
 let cmd = shift(ARGV);
+// Plain text, like every other --version: the feed CI looks for PKG_VERSION
+// in it.
+if (cmd == '--version' || cmd == 'version') {
+	print('trafficctl ', lib.VERSION, '\n');
+	exit(0);
+}
 if (!exists(commands, cmd)) {
 	out({ ok: false, msg: 'usage: trafficctl <' + join('|', sort(keys(commands))) + '> [args]' });
 	exit(2);
