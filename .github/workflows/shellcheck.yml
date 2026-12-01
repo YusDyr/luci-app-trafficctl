@@ -33,3 +33,13 @@ jobs:
           echo "Scanning ${#files[@]} shell scripts:"
           printf '  %s\n' "${files[@]}"
           shellcheck -x -e SC1091 -S warning "${files[@]}"
+      # openwrt/packages formats every *.init with `shfmt -sr -s` and fails a
+      # build that changes. Our init scripts have no .init suffix, so the SDK
+      # action never checks them here (the release build also turns its check
+      # off: see NO_SHFMT_CHECK in auto-release.yml); this does.
+      - name: shfmt -sr -s on the init scripts
+        run: |
+          curl -fsSL -o /tmp/shfmt https://github.com/mvdan/sh/releases/download/v3.10.0/shfmt_v3.10.0_linux_amd64
+          echo "1f57a384d59542f8fac5f503da1f3ea44242f46dff969569e80b524d64b71dbc  /tmp/shfmt" | sha256sum -c
+          chmod +x /tmp/shfmt
+          /tmp/shfmt -d -sr -s trafficctl/files/etc/init.d/* trafficctl/files-telegram/etc/init.d/*

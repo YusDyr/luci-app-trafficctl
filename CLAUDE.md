@@ -29,7 +29,7 @@ All packages are released in lockstep with the same PKG_VERSION.
   copied there under flat names (`trafficctl-cut.init`, ...) and the program
   files are installed one per line. The feed CI formats `*.init` with
   `shfmt -sr -s`, so the init scripts here follow that format
-  (`> /dev/null`, with the space). The same Makefile builds `trafficctl-telegram`, the bot
+  (`> /dev/null`, with the space; the ShellCheck job checks it). The same Makefile builds `trafficctl-telegram`, the bot
   (`telegram.uc`, its entry point and its init script), with
   `DEPENDS:=+trafficctl +curl`, and since 2.2.0 two dependency-only packages with no files: `trafficctl-shaper`
   (`+tc +kmod-sched-core +kmod-ifb`) and `trafficctl-wifi`

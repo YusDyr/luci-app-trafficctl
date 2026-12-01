@@ -530,6 +530,12 @@ jobs:
           PRIVATE_KEY: ${{ secrets.APK_PRIVATE_KEY }}
           V: sc
           KEY_BUILD: ${{ secrets.USIGN_PRIVATE_KEY }}
+          # The action's init format check runs shfmt on files/**/*.init (we
+          # have none), then fails on any uncommitted change under files/.
+          # "Set the package version" has just changed files/.../lib.uc, so
+          # the check would fail every release. The init scripts are checked
+          # with shfmt -sr -s in the PR's ShellCheck job instead.
+          NO_SHFMT_CHECK: "1"
 
       - name: Collect APK
         if: needs.prepare.outputs.bump != 'none' && steps.apk_secrets.outputs.have == '1'
