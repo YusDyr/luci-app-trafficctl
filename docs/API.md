@@ -227,6 +227,9 @@ upgrading either package restarts rpcd.
 
 ## Query Commands
 
+`trafficctl --version` (or `version`) prints `trafficctl <release>` as plain
+text, not JSON.
+
 `/usr/sbin/trafficctl
 subnets|names|rdns|rdns-refresh|ifaces|bytes|totals|ratelimit-stats|shape-stats|rules|summary|device|metrics|netify`
 takes the arguments of v1.30's `/usr/libexec/trafficctl/trafficctl-<command>.sh`

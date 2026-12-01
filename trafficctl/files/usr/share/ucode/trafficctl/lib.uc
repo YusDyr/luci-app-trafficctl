@@ -152,6 +152,10 @@ import * as ubusmod from 'ubus';
 
 export const ROOT = getenv('TCTL_ROOT') ?? '';
 
+// The release, PKG_VERSION of trafficctl/Makefile. The release workflow sets
+// both; tests/test_release_bump.sh checks that they agree.
+export const VERSION = '2.3.2';
+
 function path(p) {
 	return ROOT + p;
 }

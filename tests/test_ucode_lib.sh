@@ -462,4 +462,10 @@ assert_eq "CLI: rdns falls back to an empty host" '{"ip":"10.0.0.5","host":""} r
 assert_eq "CLI: other commands report the error" '{"ok":false,"msg":"internal error: boom"} rc=1' \
     "$(broken rdns-refresh 10.0.0.5)"
 
+# --version answers in plain text with the release, and needs no module to
+# work: the feed CI runs it on a bare system.
+VER=$(sed -n 's/^PKG_VERSION:=//p' "$UC_REPO/trafficctl/Makefile")
+assert_eq "CLI: --version prints the release" "trafficctl $VER" "$(tctl --version)"
+assert_eq "CLI: version is the same" "trafficctl $VER" "$(tctl version)"
+
 summary
