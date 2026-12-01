@@ -337,7 +337,8 @@ before asserting on it.
 
 ### CI
 
-GitHub Actions (`.github/workflows/`). Only three workflows have triggers of
+GitHub Actions (`.github/workflows/`). Apart from `upstream-feed-test.yml`
+(below the table), only three workflows have triggers of
 their own — everything else is reached through `workflow_call`:
 
 | Workflow | Trigger | What it checks |
@@ -350,6 +351,18 @@ their own — everything else is reached through `workflow_call`:
 | `auto-release.yml` | push to main | Waits for `ci.yml` **and** `compat.yml`, then bumps the version (both Makefiles and `VERSION` in `lib.uc`), tags, builds and publishes the packages and the source archive `trafficctl-<version>.tar.xz` that the openwrt/packages Makefile downloads; job `pages` then rebuilds the signed opkg/apk feed on GitHub Pages with `tools/build-feed.sh` |
 
 The nesting is why the leaf workflows carry no `push`/`pull_request` triggers.
+
+`upstream-feed-test.yml` (workflow_dispatch, and PRs that change it) tests the
+openwrt/packages copy of the backend, `net/trafficctl` in a branch of the
+packages fork (default `YusDyr/packages`, branch `trafficctl-ci-test`), the way
+openwrt/packages' "Test and Build" does: the same ten arches, the master SDK
+through `openwrt/gh-action-sdk`, then `test_entrypoint.sh` from
+openwrt/actions-shared-workflows in the arch's rootfs, which installs each
+package and runs the feed's `test.sh` and `test-version.sh`. Upstream runs
+that workflow only after a maintainer approves it on a first-time
+contributor's PR, and in a fork it never starts (it waits for the org's
+FormalityCheck first), so a sync is tested here before it is pushed to the
+upstream PR.
 When they did, each check ran twice on a pull request — once standalone and
 once inside `ci.yml`, which is why the checks list showed both `ShellCheck` and
 `shellcheck / ShellCheck` — and three times on a push to main, where
