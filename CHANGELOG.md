@@ -79,6 +79,19 @@ rest) are gone.
 
 ---
 
+## [2.4.1] - 2026-12-02
+
+### Bug Fixes
+- drop this repo's issue numbers from the config comments ([#205](https://github.com/YusDyr/luci-app-trafficctl/issues/205)) ([532ae50](https://github.com/YusDyr/luci-app-trafficctl/commit/532ae509f865c366615c02d6467dab019f325f9c))
+  The openwrt/packages feed ships this file as files/trafficctl.config,
+  where #105, #12, #55, #89, #90 and #102 read as that feed's issues. The
+  comments keep their reasons; the persist default names its release
+  (1.25.1) instead of its issue.
+
+**Full Changelog**: https://github.com/YusDyr/luci-app-trafficctl/compare/v2.4.0...v2.4.1
+
+---
+
 ## [2.4.0] - 2026-12-01
 
 ### Features

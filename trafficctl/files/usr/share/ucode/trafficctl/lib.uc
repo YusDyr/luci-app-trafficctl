@@ -154,7 +154,7 @@ export const ROOT = getenv('TCTL_ROOT') ?? '';
 
 // The release, PKG_VERSION of trafficctl/Makefile. The release workflow sets
 // both; tests/test_release_bump.sh checks that they agree.
-export const VERSION = '2.4.0';
+export const VERSION = '2.4.1';
 
 function path(p) {
 	return ROOT + p;
