@@ -143,7 +143,12 @@ jobs:
             --platform linux/${{ matrix.arch }} \
             --tag test-container \
             workflow_context/.github
+          # openwrt/packages calls the shared workflow without `with:`, so both
+          # inputs keep their default, true: the generic version check runs as
+          # well as our test.sh.
           docker run \
+            -e ENABLE_GENERIC_TESTS=true \
+            -e FORCE_GENERIC_TESTS=true \
             -e PKG_MANAGER=${{ steps.pkgs.outputs.manager }} \
             --platform linux/${{ matrix.arch }} \
             --rm \
