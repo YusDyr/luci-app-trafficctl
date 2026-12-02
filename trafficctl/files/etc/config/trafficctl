@@ -4,7 +4,7 @@ config trafficctl 'main'
 	# Write per-device blocks and rate limits to /etc/trafficctl/rules.json so
 	# the ifup-lan hook can restore them after a reboot.
 	#
-	# On by default since #105. It used to ship off, which made the same
+	# On by default since 1.25.1. It used to ship off, which made the same
 	# intention behave two ways: a traffic SHAPE persists unconditionally (the
 	# shaper has to record which HTB class belongs to which device, so
 	# shapes.json is always written and always restored), while a block or a
@@ -47,7 +47,7 @@ config trafficctl 'main'
 	# Dashboard defaults for a browser that has not chosen its own. The Poll
 	# and Window chips still override per-browser — these only decide what a
 	# fresh session starts with, which is the part an admin can usefully set
-	# once for a router rather than per person (#12).
+	# once for a router rather than per person.
 	#
 	# poll_interval: seconds between live samples; 0 disables polling.
 	#   A smaller number costs a conntrack read per tick on the router, which
@@ -83,7 +83,7 @@ config cut 'cut'
 	# stays on until it is switched off.
 	#
 	# Indefinite is the default because it is what the feature is FOR: the
-	# requester's case (#55) is holding a new device off the internet until it
+	# requester's case is holding a new device off the internet until it
 	# has been configured, which has no predictable duration, and a cut that
 	# auto-released halfway through would silently let the device out. The
 	# safety net is that the engaged state lives in tmpfs, so a reboot always
@@ -92,7 +92,7 @@ config cut 'cut'
 	option default_duration '0'
 
 config history 'history'
-	# Durable per-device traffic history (#89, #90). OFF by default: every
+	# Durable per-device traffic history. OFF by default: every
 	# other persistent store in this app was deliberately kept off the write
 	# path, and this one writes to flash on a schedule.
 	option enabled '0'
@@ -115,7 +115,7 @@ config history 'history'
 	# How many FINISHED periods to retain. The current one is never a
 	# retention candidate.
 	option keep '12'
-	# Also accumulate per-INTERFACE totals (#102), in their own file per
+	# Also accumulate per-INTERFACE totals, in their own file per
 	# period. A second series rather than a breakdown of the device one: these
 	# are the kernel's interface counters, so they include the router's own
 	# traffic and broadcast, they legitimately disagree with the sum over
