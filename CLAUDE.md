@@ -225,6 +225,8 @@ chore: bump ESLint config
 
 **Package feed:** after each release, job `pages` in `auto-release.yml` runs `tools/build-feed.sh` (SDK image: `ipkg-make-index.sh` + `usign` for opkg, `apk mkndx --sign` for apk) and deploys a signed feed of that release to GitHub Pages (`https://yusdyr.github.io/luci-app-trafficctl/{opkg,apk,keys}/`). Only with the signing secrets; it needs Pages set to the "GitHub Actions" source.
 
+**Upstream feed test:** `upstream-feed-test.yml` (workflow_dispatch) builds and runtime-tests `net/trafficctl` from a packages-fork branch (default `YusDyr/packages` `trafficctl-ci-test`) the way openwrt/packages' own CI does; run it on a sync before pushing it to the upstream PR. Details: `docs/DEVELOPMENT.md`, "CI".
+
 **SDK cache:** every OpenWrt SDK build in CI (`tools/sdk-build.sh` in `auto-release.yml`/`compat.yml`, `tests/test_feed_install.sh` in `feed-install.yml`) carries the SDK's downloads, feed checkouts and compiled dependencies between runs with `actions/cache` + `tools/sdk-cache.sh`. Paths containing `trafficctl` are never cached, so our packages always build from scratch. Key and rules: `docs/DEVELOPMENT.md`, "OpenWrt SDK cache".
 
 ## Deployment

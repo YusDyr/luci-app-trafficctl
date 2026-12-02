@@ -1,0 +1,156 @@
+name: Upstream Feed Test
+
+# Builds and runtime-tests the openwrt/packages copy of trafficctl
+# (net/trafficctl in a branch of a packages fork) the way openwrt/packages'
+# own "Test and Build" does: the same arch matrix, openwrt/gh-action-sdk on
+# the master SDK, then test_entrypoint.sh from openwrt/actions-shared-workflows
+# in the arch's rootfs, which installs each package and runs our test.sh and
+# test-version.sh.
+#
+# Why here: in openwrt/packages that workflow waits for a maintainer's approval
+# on a first-time contributor's PR, and in a fork it does not start at all
+# (it first waits for the org's FormalityCheck, which a fork does not have).
+#
+# Run it from the Actions tab (workflow_dispatch) before pushing a sync to the
+# upstream PR: sync.sh's result goes to the fork's trafficctl-ci-test branch
+# first (the default ref), and to trafficctl-add, the upstream PR's branch,
+# once this passes. A PR that changes this file runs it against the defaults.
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: 'packages fork holding the branch'
+        default: 'YusDyr/packages'
+      ref:
+        description: 'branch, tag or commit with net/trafficctl'
+        default: 'trafficctl-ci-test'
+  pull_request:
+    paths:
+      - .github/workflows/upstream-feed-test.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-feed-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PKG_REPO: ${{ inputs.repository || 'YusDyr/packages' }}
+  PKG_REF: ${{ inputs.ref || 'trafficctl-ci-test' }}
+  # openwrt/packages PRs target master, whose SDK images are tagged <arch>-master.
+  BRANCH: master
+
+jobs:
+  build:
+    name: Test ${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # Copied from openwrt/actions-shared-workflows multi-arch-test-build.yml
+      # (master branch values).
+      matrix:
+        include:
+          - { arch: aarch64_generic, runtime_test: true }
+          - { arch: arm_cortex-a15_neon-vfpv4, runtime_test: true }
+          - { arch: arm_cortex-a9_vfpv3-d16, runtime_test: false }
+          - { arch: i386_pentium-mmx, runtime_test: true }
+          - { arch: mips_24kc, runtime_test: true }
+          - { arch: mipsel_24kc, runtime_test: false }
+          - { arch: powerpc_464fp, runtime_test: false }
+          - { arch: powerpc_8548, runtime_test: false }
+          - { arch: riscv64_generic, runtime_test: false }
+          - { arch: x86_64, runtime_test: true }
+    steps:
+      - name: Check out the packages branch
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.PKG_REPO }}
+          ref: ${{ env.PKG_REF }}
+          persist-credentials: false
+
+      - name: Show what is tested
+        run: |
+          git log --oneline -1
+          test -f net/trafficctl/Makefile
+          grep -E '^PKG_(VERSION|RELEASE|SOURCE_URL|HASH):=' net/trafficctl/Makefile
+
+      - name: Build
+        uses: openwrt/gh-action-sdk@v11
+        env:
+          ARCH: ${{ matrix.arch }}-${{ env.BRANCH }}
+          FEEDNAME: packages_ci
+          PACKAGES: trafficctl
+          INDEX: 1
+          V: s
+
+      - name: Collect packages
+        id: pkgs
+        run: |
+          cp -v bin/packages/${{ matrix.arch }}/packages_ci/* . || true
+          if ls ./*.apk >/dev/null 2>&1; then
+            echo "manager=apk" >> "$GITHUB_OUTPUT"
+          elif ls ./*.ipk >/dev/null 2>&1; then
+            echo "manager=opkg" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::no packages were built"
+            exit 1
+          fi
+          ls -l ./*.apk ./*.ipk 2>/dev/null || true
+
+      - name: Store packages and logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: trafficctl-${{ matrix.arch }}
+          path: |
+            *.apk
+            *.ipk
+            logs/
+
+      - name: Register QEMU
+        if: matrix.runtime_test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user-binfmt
+          sudo systemctl restart systemd-binfmt
+
+      - name: Check out the upstream test scripts
+        if: matrix.runtime_test
+        uses: actions/checkout@v6
+        with:
+          repository: openwrt/actions-shared-workflows
+          path: workflow_context
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts/ci_helpers.sh
+            .github/dockerfiles/Dockerfile.feeds
+            .github/scripts/test_entrypoint.sh
+            .github/scripts/sysctl.init
+          sparse-checkout-cone-mode: false
+
+      - name: Runtime test (test.sh, test-version.sh)
+        if: matrix.runtime_test
+        env:
+          ARCH: ${{ matrix.arch }}-${{ env.BRANCH }}
+        run: |
+          sudo rm -rf logs bin
+          docker build \
+            --build-arg ARCH \
+            --file workflow_context/.github/dockerfiles/Dockerfile.feeds \
+            --platform linux/${{ matrix.arch }} \
+            --tag test-container \
+            workflow_context/.github
+          # openwrt/packages calls the shared workflow without `with:`, so both
+          # inputs keep their default, true: the generic version check runs as
+          # well as our test.sh.
+          docker run \
+            -e ENABLE_GENERIC_TESTS=true \
+            -e FORCE_GENERIC_TESTS=true \
+            -e PKG_MANAGER=${{ steps.pkgs.outputs.manager }} \
+            --platform linux/${{ matrix.arch }} \
+            --rm \
+            --volume "$GITHUB_WORKSPACE:/ci" \
+            test-container
