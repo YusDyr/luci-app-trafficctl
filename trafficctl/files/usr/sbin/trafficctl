@@ -6,16 +6,42 @@
 // init scripts, hotplug, the metrics CGI and the rpcd plugin. Commands print
 // JSON on stdout.
 
-import * as lib from 'trafficctl.lib';
-import * as net from 'trafficctl.net';
-import * as ctl from 'trafficctl.ctl';
-import * as limit from 'trafficctl.limit';
-import * as shape from 'trafficctl.shape';
-import * as report from 'trafficctl.report';
-import * as notify from 'trafficctl.notify';
-import * as cut from 'trafficctl.cut';
-import * as portfw from 'trafficctl.portfw';
-import * as history from 'trafficctl.history';
+// Compiling every module takes a small router about a second, so a command
+// loads only the ones listed here, with what those import. Compiled as one
+// program: they share one copy of lib and its state.
+const NEEDS = {
+	subnets: [ 'net' ], ifaces: [ 'net' ], bytes: [ 'net' ], totals: [ 'net' ],
+	names: [], rdns: [ 'net' ], 'rdns-refresh': [ 'net' ],
+	'ratelimit-stats': [ 'ctl' ], 'shape-stats': [ 'ctl' ], rules: [ 'ctl' ],
+	summary: [ 'report' ], device: [ 'report' ], metrics: [ 'report' ], netify: [ 'report' ],
+	block: [ 'ctl' ], unblock: [ 'ctl' ], 'macfilter-add': [ 'ctl' ], 'macfilter-remove': [ 'ctl' ],
+	newdevice: [ 'ctl' ], ratelimit: [ 'limit' ], shape: [ 'shape' ],
+	restore: [ 'net', 'ctl', 'limit', 'shape', 'portfw', 'group', 'cut' ],
+	notify: [ 'notify' ], 'telegram-test': [ 'notify' ], telegram: [],
+	cut: [ 'cut' ], portfw: [ 'portfw' ], group: [ 'group' ], router: [ 'router' ], history: [ 'history' ],
+};
+
+let lib, net, ctl, limit, shape, report, notify, cut, portfw, group, router, history;
+
+function load(names) {
+	let src = '';
+	names = [ 'lib', ...names ];
+	for (let n in names)
+		src += 'import * as ' + n + " from 'trafficctl." + n + "';\n";
+	let m = loadstring(src + 'return { ' + join(', ', names) + ' };')();
+	lib = m.lib;
+	net = m.net;
+	ctl = m.ctl;
+	limit = m.limit;
+	shape = m.shape;
+	report = m.report;
+	notify = m.notify;
+	cut = m.cut;
+	portfw = m.portfw;
+	group = m.group;
+	router = m.router;
+	history = m.history;
+}
 
 function out(v) {
 	print(lib.to_json(v), '\n');
@@ -156,7 +182,7 @@ const commands = {
 			sleep(500);
 		let r = { ok: true, restored: 0, failed: 0 };
 		for (let half in [ [ 'blocks', ctl.restore ], [ 'limits', limit.restore ], [ 'shapes', shape.restore ],
-		                   [ 'ports', portfw.restore ] ]) {
+		                   [ 'ports', portfw.restore ], [ 'groups', group.restore ] ]) {
 			try {
 				let h = half[1]();
 				r.restored += h.restored;
@@ -248,6 +274,10 @@ const commands = {
 
 	portfw: (args) => reply(portfw.main(args)),
 
+	group: (args) => replied(group.main(args)),
+
+	router: (args) => replied(router.main(args)),
+
 	history: (args) => {
 		let r = history.main(args);
 		if (type(r.out) == 'string')
@@ -270,6 +300,7 @@ function fallback(cmd, args, msg) {
 }
 
 let cmd = shift(ARGV);
+load(NEEDS[cmd ?? ''] ?? []);
 // Plain text, like every other --version: the feed CI looks for PKG_VERSION
 // in it.
 if (cmd == '--version' || cmd == 'version') {

@@ -152,15 +152,15 @@ done
 # Every ucode file compiles on this release's own interpreter: a construct
 # the 2022-12 parser does not know fails here, not on the first call. `-c`
 # compiles a module only through an import (one on its own is refused for
-# its export), so the entry points are compiled: the CLI imports every
-# backend module, the bot entry telegram.uc.
+# its export), so the entry points are compiled, then a file importing each
+# module: the CLI loads them only when a command needs them.
 for s in /usr/sbin/trafficctl /usr/libexec/trafficctl/trafficctl-telegram.uc; do
   ucode -c -o /dev/null "$s" || { echo "UCODE COMPILE ERROR: $s"; exit 1; }
 done
 for m in /usr/share/ucode/trafficctl/*.uc; do
   m=${m##*/}; m=${m%.uc}
-  grep -q "from 'trafficctl\.$m'" /usr/sbin/trafficctl /usr/libexec/trafficctl/trafficctl-telegram.uc ||
-    { echo "UCODE COMPILE: trafficctl.$m is imported by neither entry point, so it was not compiled"; exit 1; }
+  echo "import * as m from 'trafficctl.$m';" > /tmp/compile.uc
+  ucode -c -o /dev/null /tmp/compile.uc || { echo "UCODE COMPILE ERROR: trafficctl.$m"; exit 1; }
 done
 
 # Verify execute bit on files that are called directly (not via sh)

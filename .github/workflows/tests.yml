@@ -165,6 +165,12 @@ jobs:
       # (trafficctl.telegram, package trafficctl-telegram).
       - name: Telegram bot tests
         run: UCODE_PREFIX="$HOME/.cache/trafficctl-ucode/${{ matrix.ucode }}" bash tests/test_telegram_bot.sh
+      - name: CLI module loading tests
+        run: UCODE_PREFIX="$HOME/.cache/trafficctl-ucode/${{ matrix.ucode }}" bash tests/test_cli_modules.sh
+      - name: Device group tests
+        run: UCODE_PREFIX="$HOME/.cache/trafficctl-ucode/${{ matrix.ucode }}" bash tests/test_group.sh
+      - name: Router status tests
+        run: UCODE_PREFIX="$HOME/.cache/trafficctl-ucode/${{ matrix.ucode }}" bash tests/test_router.sh
       - name: rpcd plugin tests
         run: UCODE_PREFIX="$HOME/.cache/trafficctl-ucode/${{ matrix.ucode }}" bash tests/test_rpcd.sh
       # Every rpc.declare in the views against the plugin's list: methods,

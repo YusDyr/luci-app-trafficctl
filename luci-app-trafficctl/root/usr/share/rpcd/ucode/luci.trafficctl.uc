@@ -55,6 +55,11 @@ const SIGNATURES = {
 	unblock: { ip: 'str', label: 'str' },
 	macfilter_add: { ip: 'str' },
 	macfilter_remove: { ip: 'str', mac: 'str' },
+	group_status: { ip: 'str' },
+	group_set: { ip: 'str', group: 'str' },
+	group_limit: { group: 'str', down: 'int', up: 'int' },
+	group_link: { down: 'int', up: 'int' },
+	router_status: {},
 	ratelimit: { ip: 'str', rate_kbit: 'int', label: 'str', mode: 'str', rate_kbit_up: 'int' },
 	ratelimit_stats: {},
 	subnets: {},
@@ -186,7 +191,7 @@ const READ_ONLY = {
 	version: true, summary: true, device: true, bytes: true, ifaces: true,
 	ratelimit_stats: true, shape_stats: true, rdns: true, subnets: true,
 	portfw_list: true, names_list: true, netify_status: true, netify_list: true,
-	shape_status: true, rules_list: true, config_get: true, telegram_config_get: true,
+	shape_status: true, group_status: true, router_status: true, rules_list: true, config_get: true, telegram_config_get: true,
 	logging_config_get: true, newdevice_config_get: true, history_status: true,
 	history_read: true, history_read_ifaces: true, history_periods: true,
 	history_config_get: true, notify_config_get: true,
@@ -546,6 +551,23 @@ const methods = {
 			return fail('ip or mac required');
 		return cli(x, [ 'macfilter-remove', (mac != '') ? mac : ip ]);
 	},
+
+	group_status: (x, a) => {
+		let ip = arg(a, 'ip');
+		return cli(x, (ip == '') ? [ 'group', 'status' ] : [ 'group', 'status', ip ]);
+	},
+
+	// ip may be a MAC: a device in a group can be offline.
+	group_set: (x, a) => {
+		let ip = arg(a, 'ip');
+		return (ip == '') ? fail('ip required') : cli(x, [ 'group', 'set', arg(a, 'group'), ip ]);
+	},
+
+	group_limit: (x, a) => cli(x, [ 'group', 'limit', arg(a, 'group'), arg(a, 'down'), arg(a, 'up') ]),
+
+	group_link: (x, a) => cli(x, [ 'group', 'link', arg(a, 'down'), arg(a, 'up') ]),
+
+	router_status: (x) => cli(x, [ 'router' ]),
 
 	// An absent or zero upload rate means "same as download", not "no
 	// upload": a zero ceiling would police every packet.

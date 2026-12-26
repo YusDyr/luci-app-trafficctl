@@ -503,12 +503,16 @@ Telegram API  ←──curl long poll──  trafficctl-telegram.uc (procd)
                                         ├── trafficctl block / unblock
                                         ├── trafficctl macfilter-add / macfilter-remove
                                         ├── trafficctl ratelimit
-                                        └── trafficctl shape
+                                        ├── trafficctl shape
+                                        ├── trafficctl rules (/blocked)
+                                        ├── trafficctl names
+                                        └── ubus call hostapd.* (kick)
 ```
 
 - **Polling:** `getUpdates?timeout=N` acts as both fetch and sleep — no separate timer needed.
 - **Security:** Only responds to messages from the configured `chat_id`. Unauthorized messages are silently dropped. Callback addresses and rates are validated before a command line is built, and the token reaches curl in a config on stdin, never in argv.
 - **Device cache:** Summary output is cached for 5 seconds in `/tmp/trafficctl_tg_devices.json`.
+- **No ubus calls in the bot's process:** on 25.12 one leaves uloop's SIGTERM handler behind and the bot no longer stops; the kick runs the `ubus` program.
 - **Notifications:** since 1.31 the bot only takes commands. New device and known device messages come from `trafficctl.notify` (`notify.uc`): its device scan runs as `/etc/init.d/trafficctl-notify` and keeps the bot's ledger, `/etc/trafficctl/telegram_known.json`; the Telegram sender (`notify_telegram`) uses the bot's token and chat unless it has its own. Every event also goes out on ubus (`trafficctl.notify`) and to `/etc/hotplug.d/trafficctl/`. See `docs/API.md`, "Notifications".
 - **Configuration:** UCI section `trafficctl.telegram` with token, chat_id and button toggles. Token is masked (never returned to the frontend).
 - **Init:** procd `respawn 3600 5 5` + `service_triggers` for auto-reload on UCI commit.

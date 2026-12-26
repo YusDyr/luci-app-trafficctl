@@ -83,6 +83,8 @@ etc/init.d/trafficctl-history
 etc/init.d/trafficctl-notify
 etc/uci-defaults/80_trafficctl-notify
 lib/upgrade/keep.d/trafficctl
+usr/lib/sqm/trafficctl_groups.qos
+usr/lib/sqm/trafficctl_groups.qos.help
 usr/sbin/trafficctl
 www/cgi-bin/trafficctl-metrics" \
     "$(printf '%s\n' "$TREE" | grep -v '^usr/share/ucode/trafficctl/[a-z]*\.uc$')"

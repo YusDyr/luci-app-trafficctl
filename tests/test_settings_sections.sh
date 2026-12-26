@@ -33,6 +33,7 @@ grep -oE "mkCollapsible\(_\('[^']+'\)" "$TMP/all.js" \
     | sed "s/mkCollapsible(_('//; s/')$//" | sort -u > "$TMP/have"
 
 cat > "$TMP/want" <<'EOF'
+Device Groups
 Display
 Flow Offload
 Logging & Persistence
@@ -50,6 +51,7 @@ Display
 Table & Speed
 EOF
 cat > "$TMP/want_settings" <<'EOF'
+Device Groups
 Flow Offload
 Logging & Persistence
 New Device Defaults

@@ -86,6 +86,11 @@ var callIfaces = rpc.declare({
 	expect: { result: [] }
 });
 
+var callRouterStatus = rpc.declare({
+	object: 'luci.trafficctl',
+	method: 'router_status'
+});
+
 var callMacfilterAdd = rpc.declare({
 	object: 'luci.trafficctl',
 	method: 'macfilter_add',
@@ -2360,6 +2365,51 @@ return view.extend({
 		var inetBtn = E('button', { 'class': 'cbi-button' }, '');
 		var wifiBtn = E('button', { 'class': 'cbi-button tc-hidden' }, '');
 
+		// The device's group: one button each, the current one pressed.
+		var groupBtns = common.GROUPS.map(function(g) {
+			var b = E('button', { 'class': 'cbi-button' }, g.l);
+			b._group = g.v;
+			b.addEventListener('click', function() { setGroup(g.v); });
+			return b;
+		});
+		var groupWrap = E('span', { 'style': 'display:none;gap:4px' }, groupBtns);
+		var _groupFor = null;
+
+		// Asked when a device is opened and after a press, not on every poll:
+		// each call is a process on the router.
+		function refreshGroup(ip) {
+			if (_groupFor === ip) return;
+			_groupFor = ip;
+			groupWrap.style.display = 'none';
+			common.callGroupStatus(ip).then(function(res) {
+				if (_groupFor !== ip || !res || !res.ok || !res.mac) return;
+				groupBtns.forEach(function(b) {
+					b.className = 'cbi-button' + (b._group === res.group ? ' cbi-button-positive' : '');
+				});
+				if (res.active === 'both') groupWrap.removeAttribute('data-tip');
+				else groupWrap.setAttribute('data-tip', _('The groups are not fully working:') + ' ' + res.reason);
+				groupWrap.style.display = 'inline-flex';
+			}).catch(function() { _groupFor = null; });
+		}
+
+		function setGroup(group) {
+			var ip = searchSelect.getValue();
+			if (!ip || ip === '__all__') return;
+			groupBtns.forEach(function(b) { b.disabled = true; });
+			common.callGroupSet(ip, group).then(function(res) {
+				// Saved but without effect is not a success.
+				var state = (!res || !res.ok || res.active === 'none') ? 'error'
+					: (res.active === 'both') ? 'ok' : 'action';
+				setStatus(statusDiv, state, (res && res.msg) || '?');
+			}).catch(function(e) {
+				setStatus(statusDiv, 'error', e.message);
+			}).then(function() {
+				groupBtns.forEach(function(b) { b.disabled = false; });
+				_groupFor = null;
+				refreshGroup(ip);
+			});
+		}
+
 		function updateInetBtn(blocked) {
 			if (blocked) {
 				inetBtn.textContent = _('Unblock Internet');
@@ -2933,7 +2983,7 @@ return view.extend({
 		}
 
 		var actionRow = E('div', { 'class': 'tc-action-row' },
-			[inetBtn, wifiBtn]);
+			[inetBtn, wifiBtn, groupWrap]);
 
 		function isAllMode() { return searchSelect.getValue() === '__all__'; }
 
@@ -3370,6 +3420,7 @@ return view.extend({
 				}
 
 				updateInetBtn(data.blocked);
+				refreshGroup(ip);
 				updateWifiBtn(data.wifi_blocked, !!data.mac, data.wifi_filter);
 
 				var curShapeRate = data.shape_kbit || 0;
@@ -4415,9 +4466,39 @@ return view.extend({
 			refreshCut();
 		}, 10000);
 
+		// The WiFi network a repeater is connected to, and the temperature.
+		// As text nodes: an SSID is whatever its owner typed.
+		var routerDiv = E('div', {'style':'display:none;margin-bottom:10px;gap:4px 18px;flex-wrap:wrap'});
+		function renderRouter(r) {
+			var items = [], u = r && r.uplink, w = u && u.wifi;
+			if (w) {
+				items.push([_('Connected to'), (w.ssid || '?') + (w.signal != null ? ' (' + w.signal + ' dBm)' : '')]);
+				if (u.ip) items.push([_('Uplink address'), u.ip]);
+			}
+			if (r && r.travelmate) items.push(['Travelmate', r.travelmate.status || '—']);
+			((r && r.temps) || []).forEach(function(t) {
+				items.push([_('Temperature') + ' ' + t.name, t.celsius + ' °C']);
+			});
+			routerDiv.textContent = '';
+			items.forEach(function(it) {
+				var b = document.createElement('b');
+				b.textContent = it[1];
+				routerDiv.appendChild(E('span', {}, [document.createTextNode(it[0] + ': '), b]));
+			});
+			routerDiv.style.display = items.length ? 'flex' : 'none';
+		}
+		function refreshRouter() {
+			callRouterStatus().then(renderRouter).catch(function() {});
+		}
+		refreshRouter();
+		self._routerTimer = setInterval(function() {
+			if (!document.hidden) refreshRouter();
+		}, 30000);
+
 		return E('div', {'class':'cbi-map', 'style':'color:currentColor'}, [
 			E('h2', {'style':'color:currentColor'}, _('Traffic Control')),
 			E('div', {'class':'cbi-section'}, [
+				routerDiv,
 				offloadBanner,
 				cutPanel,
 				E('div', {'style':'margin-bottom:10px'}, [
@@ -4445,6 +4526,7 @@ return view.extend({
 
 	handleTeardown: function() {
 		if (this._timer) { clearInterval(this._timer); this._timer = null; }
+		if (this._routerTimer) { clearInterval(this._routerTimer); this._routerTimer = null; }
 		if (this._cutTimer) { clearInterval(this._cutTimer); this._cutTimer = null; }
 		this._stopBytesPoll && this._stopBytesPoll();
 		if (this._onPopState) { window.removeEventListener('popstate', this._onPopState); this._onPopState = null; }

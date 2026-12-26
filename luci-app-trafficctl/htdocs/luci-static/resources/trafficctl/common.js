@@ -70,6 +70,26 @@ var callShapeRemove = rpc.declare({
 	params: ['ip', 'label']
 });
 
+// Device groups; ip may be a MAC for a device that is offline.
+var callGroupStatus = rpc.declare({
+	object: 'luci.trafficctl',
+	method: 'group_status',
+	params: ['ip']
+});
+
+var callGroupSet = rpc.declare({
+	object: 'luci.trafficctl',
+	method: 'group_set',
+	params: ['ip', 'group']
+});
+
+// The groups, best first.
+var GROUPS = [
+	{ v: 'platinum', l: '💎 ' + _('Platinum') },
+	{ v: 'gold', l: '🥇 ' + _('Gold') },
+	{ v: 'silver', l: '🥈 ' + _('Silver') }
+];
+
 // A ceiling in kbit/s; no ceiling (0 or less) is a dash. The Port Forwards
 // tab keeps its own, which shows 0 as "0 kbit/s".
 function fmtRate(kbit) {
@@ -95,6 +115,9 @@ return baseclass.extend({
 	callRatelimit: callRatelimit,
 	callShapeAdd: callShapeAdd,
 	callShapeRemove: callShapeRemove,
+	callGroupStatus: callGroupStatus,
+	callGroupSet: callGroupSet,
+	GROUPS: GROUPS,
 	fmtRate: fmtRate,
 	fmtCeiling: fmtCeiling
 });

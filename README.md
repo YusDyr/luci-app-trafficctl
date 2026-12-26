@@ -628,10 +628,14 @@ opkg install trafficctl-full
 1. Create a bot via [@BotFather](https://t.me/BotFather) and copy the token.
 2. Send any message to your bot and find your chat ID via `https://api.telegram.org/bot<TOKEN>/getUpdates`.
 3. In LuCI, open the **Settings** tab, expand **Telegram Bot**, enter token and chat ID, click **Test**, then **Save**.
-4. In Telegram, send `/devices` to see the device list with action buttons.
+4. In Telegram, send `/devices` to see the device list with action buttons (block, kick from WiFi, limit, custom speed, rename). `/blocked` lifts blocks, offline devices included; `/router` shows the WiFi network a repeater is connected to (with Travelmate's status), temperatures, uptime, memory and free flash; `/usage` shows download and upload per device (needs History switched on); `/groups` sets the device groups and their speeds; `/alerts` sets the device alerts; `/reboot` reboots once you reply with the router's login password.
 5. Which events reach the chat, and the new device message, are set on the **Notifications** tab (Telegram card). The bot does not have to run for notifications.
 
-The bot obeys the chat, not a person: with a group's chat ID, every member of that group can block, limit and unblock devices (as in 1.30.x). Use your private chat with the bot unless that is what you want.
+The bot obeys the chat, not a person: with a group's chat ID, every member of that group can block, limit and unblock devices and reboot the router. Use your private chat with the bot unless that is what you want.
+
+### Device groups (optional)
+
+Three groups share the internet connection. **Silver** is every device you have not moved, new ones included, and **Gold** the ones you pick: all devices of a group together stay under its speed limit. **Platinum** has no limit and goes first. It works through SQM: install `sqm-scripts` and `kmod-sched-ctinfo`, then set the uplink speed (a little below what a speed test shows) and the limits in **Settings > Device Groups**, or with `/groups` in the bot. Pick a device's group on the Devices page or in its bot menu. On a repeater, set the uplink speed again after joining another network. `trafficctl group status` shows whether it is in effect.
 
 ### Notifications (optional)
 

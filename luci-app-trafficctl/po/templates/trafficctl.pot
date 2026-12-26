@@ -124,6 +124,9 @@ msgstr ""
 msgid "All devices"
 msgstr ""
 
+msgid "All devices of a group together stay under its limit; 0 is no limit. Every device is in Silver until you move it: open it on the Devices page and pick a group. Set the uplink speed a little below what a speed test shows, and again when the router joins another network."
+msgstr ""
+
 msgid "All devices share %s between them — one bucket for the whole network."
 msgstr ""
 
@@ -280,6 +283,9 @@ msgstr ""
 msgid "Config"
 msgstr ""
 
+msgid "Connected to"
+msgstr ""
+
 msgid "Connection interface (WiFi band, LAN port or routed)"
 msgstr ""
 
@@ -332,6 +338,9 @@ msgid "Destination"
 msgstr ""
 
 msgid "Device"
+msgstr ""
+
+msgid "Device Groups"
 msgstr ""
 
 msgid "Device hostname from DHCP lease"
@@ -509,6 +518,9 @@ msgid "Give upload its own ceiling instead of matching download"
 msgstr ""
 
 msgid "Global internet cut needs nftables (fw4), and nft cannot list its tables on this router."
+msgstr ""
+
+msgid "Gold"
 msgstr ""
 
 msgid "Grant access to LuCI Traffic Control"
@@ -712,6 +724,9 @@ msgstr ""
 msgid "Method"
 msgstr ""
 
+msgid "Move to Silver"
+msgstr ""
+
 msgid "Name"
 msgstr ""
 
@@ -758,6 +773,9 @@ msgid "No extended stats available."
 msgstr ""
 
 msgid "No interface traffic recorded for this period yet."
+msgstr ""
+
+msgid "No limit, goes first"
 msgstr ""
 
 msgid "No offload"
@@ -887,6 +905,9 @@ msgid "Pick a download speed as well: the upload one is applied with it."
 msgstr ""
 
 msgid "Pick a rate to apply it to this target, or Off to remove its limit."
+msgstr ""
+
+msgid "Platinum"
 msgstr ""
 
 msgid "Poll"
@@ -1114,6 +1135,9 @@ msgstr ""
 msgid "Show/hide token"
 msgstr ""
 
+msgid "Silver"
+msgstr ""
+
 msgid "Simple"
 msgstr ""
 
@@ -1210,6 +1234,9 @@ msgstr ""
 msgid "Telegram, logging, new-device defaults and flow offload moved to the Settings tab."
 msgstr ""
 
+msgid "Temperature"
+msgstr ""
+
 msgid "Temporary ban only"
 msgstr ""
 
@@ -1241,6 +1268,12 @@ msgid "The flowtable carries the"
 msgstr ""
 
 msgid "The flowtable has no"
+msgstr ""
+
+msgid "The groups are not fully working:"
+msgstr ""
+
+msgid "The groups are working."
 msgstr ""
 
 msgid "The internet cut is switched on, but its firewall rule is missing."
@@ -1367,6 +1400,12 @@ msgid "Unknown — device unreachable"
 msgstr ""
 
 msgid "Until I switch it back"
+msgstr ""
+
+msgid "Uplink address"
+msgstr ""
+
+msgid "Uplink speed"
 msgstr ""
 
 msgid "Upload"

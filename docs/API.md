@@ -1184,6 +1184,56 @@ longer has a shape loop of its own.
 
 ---
 
+### trafficctl router
+
+```
+trafficctl router [status]
+trafficctl router check-password    # the password on stdin
+```
+
+`status`: `uplink` (`interface`, `device`, `ip`, `uptime`, and for a WiFi client
+`wifi` with `ssid`, `bssid`, `signal`, `channel`; null without one), `travelmate`
+(`status`, `last_run`; null when it is not installed or off) and `temps`
+(`name`, `celsius`, from `/sys/class/thermal` and `/sys/class/hwmon`; empty on a
+router without a sensor). Travelmate's interface comes before the default route,
+which a VPN on top of it takes. `check-password` checks the root password
+through rpcd: `{"ok":true}`, or `reason` `wrong` or `unset`.
+
+rpcd: `router_status` (read).
+
+### trafficctl group
+
+```
+trafficctl group status [ip|mac]
+trafficctl group set <silver|gold|platinum> <ip|mac>
+trafficctl group limit <silver|gold> <down kbit> [up kbit]   # 0: no limit
+trafficctl group link <down kbit> [up kbit]
+trafficctl group load
+```
+
+Every device is in Silver unless it was moved to Gold or Platinum, so a new one
+starts there. All devices of a group together stay under its limit. Platinum has
+no limit and goes before the others; each group keeps a twentieth of the line,
+so nobody is cut off, and what a group leaves unused the others may take, up to
+their own limit. When the line is full Gold goes before Silver.
+
+MACs and limits are in uci, section `trafficctl.groups`. Table
+`inet tctl_group` marks the flows (conntrack and packet mark bits 28-29), and
+SQM queues them with the script `trafficctl_groups.qos`: an HTB tree per
+direction with cake in each group. Needs sqm-scripts and, for download,
+`kmod-sched-ctinfo`. `link` points SQM at the interface the internet comes
+through now and sets its speed: run it again when a repeater joins another
+network. `limit` and `link` restart SQM. `load` loads the marking rules; the SQM
+script calls it.
+
+`active` is what the kernel does now: `both`, `upload`, `download` or `none`,
+with the missing part in `reason` (`status`) or `msg`. Flow offloading bypasses
+the groups. The router's own traffic has no group and no limit. Devices behind a
+downstream router share its MAC and stay in Silver.
+
+rpcd: `group_status {ip}` (read), `group_set {ip, group}`,
+`group_limit {group, down, up}`, `group_link {down, up}` (write).
+
 ### trafficctl macfilter-add / trafficctl macfilter-remove
 
 Block/unblock a device from WiFi (MAC filter).
@@ -1381,16 +1431,18 @@ it too. Without the package, `trafficctl telegram`
 replies `{"ok":false,"msg":"trafficctl-telegram is not installed"}`, exit 1.
 
 It reads `trafficctl.telegram` (`enabled`, `bot_token`, `chat_id`,
-`poll_interval` in seconds, at least 2, default 3, `control_enabled`, `btn_*`) at start and every
+`control_enabled`, `btn_*`) at start and every
 60 s, exits 0 when `enabled` is not 1 and 1 without a token or chat id. The
 token is in the request URL, which goes to curl in a config on stdin, never in
 argv. The poll offset is `/tmp/trafficctl_tg_offset`; the device list is the
-summary, cached 5 s in `/tmp/trafficctl_tg_devices.json`. Actions run the
+summary, cached in `/tmp/trafficctl_tg_devices.json` for 5 s (30 s for the
+menus) or until the bot changes something. Actions run the
 CLI with `TCTL_VIA=telegram`, `TCTL_SRC=telegram:<chat_id>`,
 `TCTL_USER=telegram-bot`.
 
-`poll_interval` is the long-poll timeout and is capped at 25 s, under curl's
-30 s. A refused or unanswered poll is retried every 5 s and logged once when
+A quiet poll stays open for 25 s, under curl's 30 s; Telegram answers it as soon
+as there is an update. `poll_interval` is no longer read. What an update makes
+the bot send goes out in the same curl as the next poll, over one connection. A refused or unanswered poll is retried every 5 s and logged once when
 the outage starts and once when it ends. The loop runs `gc()` every 20 polls.
 
 Updates are authorised by chat: a message or a button press is obeyed when
@@ -1403,7 +1455,35 @@ bot inside its single package and would conflict with the file owner.
 **Commands:**
 - `/devices` -- inline keyboard with all active devices
 - `/status` -- text summary of blocked/limited devices
+- `/blocked` -- every internet and WiFi block with a button to lift it, from
+  `trafficctl rules`, so offline devices are listed too (at most 50)
+- `/router` -- uptime, load, memory, free flash and `trafficctl router`: the
+  WiFi network a repeater is connected to, Travelmate's status, temperatures
+- `/usage [period]` -- download and upload per device of a History period (the
+  current one by default, flushed first), with a button per earlier period
+- `/groups` -- the device groups, their limits and devices, whether it works, and
+  buttons to set the limits and the uplink speed
+- `/alerts [off|new|known|all]` -- the `new_device` and `known_device` events of
+  the first `notify_telegram` sender; its other events are left alone
+- `/reboot` -- asks for the router's login password and reboots only when it is
+  right; a wrong one is asked for again, with no limit on the tries
+- `/cancel` -- drops an open question (rename, custom speed, reboot)
 - `/help` -- usage
+
+The commands are registered for this chat (`setMyCommands`) after the first
+successful poll. With `control_enabled` 0, nothing that changes the router is
+accepted: `/reboot` is refused, `/alerts` and `/blocked` only show.
+
+Rename and custom speed ask a question; the next plain message within 2 minutes
+answers it. Speeds are Mbit/s, `10 5` (down, up) or one number for both, with
+up to three decimals. In a group, answer by replying to the question. Names
+are the aliases LuCI uses, stored per IP address.
+
+The poll offset is in tmpfs, so a reboot is preceded by a `getUpdates` that
+confirms the message to Telegram, and does not happen when that call fails: an
+unconfirmed one would be delivered again after the boot. The bot deletes the
+message with the password; in a group it needs the admin right to delete
+messages, and says so when it could not.
 
 Only messages and callbacks from `chat_id` are answered.
 
@@ -1420,6 +1500,16 @@ Only messages and callbacks from `chat_id` are answered.
 | `act:unlimit:<ip>` | Remove limiter (`trafficctl ratelimit <ip> 0 tg`) |
 | `act:shape:<ip>:<rate>` | Apply shaper (`trafficctl shape add <ip> <rate> tg`) |
 | `act:unshape:<ip>` | Remove shaper (`trafficctl shape remove <ip>`) |
+| `act:kick:<ip>` | Disconnect from WiFi once, no ban (hostapd `del_client` over ubus) |
+| `act:asklimit:<ip>`, `act:askshape:<ip>` | Ask for a speed, then `trafficctl ratelimit` / `shape add` |
+| `act:rename:<ip>` | Ask for a name, then `trafficctl names set` (`-`: `names remove`) |
+| `act:lift:<ip>` | Unblock internet from `/blocked` |
+| `act:liftwifi:<mac without colons>` | Unblock WiFi from `/blocked` |
+| `act:askgroup:<silver\|gold\|link>` | Ask for a speed, then `trafficctl group limit` / `link` |
+| `act:tosilver:<mac without colons>` | An offline device back to Silver, from `/groups` |
+| `act:usage:<period>` | Show another period in `/usage` |
+| `act:alerts:<mode>` | Set the device alerts |
+| `act:silver:<ip>`, `act:gold:<ip>`, `act:platinum:<ip>` | `trafficctl group set` |
 | `act:back` | Return to device list |
 
 The address must be dotted digits and the rate digits (`invalid IP`,
