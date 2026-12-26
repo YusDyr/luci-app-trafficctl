@@ -91,6 +91,17 @@ config cut 'cut'
 	# thing standing between the operator and a permanent lockout.
 	option default_duration '0'
 
+# Device groups (`trafficctl group`). Every device is in Silver unless its MAC
+# is in one of the lists: `list gold`, `list platinum`. All devices of a group
+# together stay under its limit, in kbit/s, 0 for none. Platinum has no limit
+# and goes first. Needs SQM with the script trafficctl_groups.qos, which
+# `trafficctl group link <down> <up>` sets up.
+config groups 'groups'
+	option silver_down '0'
+	option silver_up '0'
+	option gold_down '0'
+	option gold_up '0'
+
 config history 'history'
 	# Durable per-device traffic history. OFF by default: every
 	# other persistent store in this app was deliberately kept off the write
@@ -140,7 +151,6 @@ config telegram 'telegram'
 	option enabled '0'
 	option bot_token ''
 	option chat_id ''
-	option poll_interval '3'
 	option control_enabled '1'
 	option btn_block_inet '1'
 	option btn_block_wifi '1'

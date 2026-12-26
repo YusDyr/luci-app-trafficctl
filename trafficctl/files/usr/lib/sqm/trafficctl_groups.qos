@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: Apache-2.0
+# shellcheck shell=dash
+# shellcheck disable=SC2034,SC1091,SC2046,SC2154 # sqm-scripts' variables, and word splitting as it does
+# Device groups (`trafficctl group`). An SQM script rather than changes to a
+# running qdisc: SQM builds its qdiscs anew on every ifup, restart and saved
+# setting, and this is part of that.
+#
+# One HTB tree per direction, limited to the uplink's speed:
+#   1:13 platinum  no limit of its own, first in line
+#   1:10 router    the router's own traffic (no mark), no limit
+#   1:12 gold      all its devices together: gold_down / gold_up
+#   1:11 silver    everybody else, together: silver_down / silver_up
+# Each keeps a twentieth of the line whatever the others do, so a busy
+# platinum device cannot cut the rest off. Inside a group cake shares by
+# device and not by connection.
+#
+# trafficctl's table inet tctl_group marks each LAN flow in conntrack, bits
+# 28-29. Upload carries the mark itself. Download is queued before conntrack
+# has seen the packet, so ctinfo (kmod-sched-ctinfo) looks the flow up first;
+# without that module only upload is grouped.
+
+. "${SQM_LIB_DIR}/piece_of_cake.qos"
+
+TCTL_MASK=0x30000000
+
+tctl_limit() {   # tctl_limit <uci option> <uplink kbit>: the limit, within the uplink
+	local v
+	v=$(uci -q get "trafficctl.groups.$1")
+	case "$v" in '' | *[!0-9]*) v=0 ;; esac
+	if [ "$v" -eq 0 ] || [ "$v" -gt "$2" ]; then v=$2; fi
+	echo "$v"
+}
+
+tctl_class() {   # tctl_class <dev> <minor> <prio> <rate> <ceil> <cake host mode>
+	$TC class add dev "$1" parent 1:1 classid "1:$2" htb rate "${4}kbit" ceil "${5}kbit" prio "$3" \
+		quantum 3000 $(get_htb_burst "$1" "$5" "$SHAPER_BURST_DUR_US")
+	$TC qdisc add dev "$1" parent "1:$2" handle "$2:" cake unlimited besteffort "$6" nat memlimit 4Mb
+}
+
+tctl_tree() {   # tctl_tree <dev> <uplink kbit> <down|up> <cake host mode>
+	local min silver gold g
+	silver=$(tctl_limit "silver_$3" "$2")
+	gold=$(tctl_limit "gold_$3" "$2")
+	min=$(($2 / 20))
+	[ "$min" -ge 8 ] || min=8
+	SILENT=1 $TC qdisc del dev "$1" root
+	$TC qdisc add dev "$1" root handle 1: $(get_stab_string) htb default 10
+	$TC class add dev "$1" parent 1: classid 1:1 htb rate "${2}kbit" ceil "${2}kbit" $(get_htb_burst "$1" "$2" "$SHAPER_BURST_DUR_US")
+	tctl_class "$1" 13 0 $(($2 - 3 * min)) "$2" "$4"
+	tctl_class "$1" 10 1 "$min" "$2" "$4"
+	tctl_class "$1" 12 2 $((gold < min ? gold : min)) "$gold" "$4"
+	tctl_class "$1" 11 3 $((silver < min ? silver : min)) "$silver" "$4"
+	for g in 1 2 3; do
+		$TC filter add dev "$1" parent 1: protocol all prio 1 handle "0x${g}0000000/$TCTL_MASK" fw classid "1:1$g"
+	done
+}
+
+egress() {
+	tctl_tree "$IFACE" "$UPLINK" up dual-srchost
+}
+
+ingress() {
+	SILENT=1 $TC qdisc del dev "$IFACE" handle ffff: ingress
+	$TC qdisc add dev "$IFACE" handle ffff: ingress
+	tctl_tree "$DEV" "$DOWNLINK" down dual-dsthost
+	$IP link set dev "$DEV" up
+	insmod act_ctinfo 2> /dev/null
+	$TC filter add dev "$IFACE" parent ffff: protocol all prio 5 u32 \
+		match u32 0 0 action ctinfo cpmark $TCTL_MASK continue ||
+		sqm_warn "download is not grouped: install kmod-sched-ctinfo"
+	$TC filter add dev "$IFACE" parent ffff: protocol all prio 10 u32 \
+		match u32 0 0 flowid 1:1 action mirred egress redirect dev "$DEV"
+}
+
+sqm_prepare_script() {
+	do_modules
+	verify_qdisc cake
+}
+
+sqm_start() {
+	# get_stab_string leaves the overhead to a cake root, and this is HTB.
+	QDISC=htb
+	sqm_start_default || return 1
+	/usr/sbin/trafficctl group load > /dev/null || sqm_warn "the devices could not be marked"
+}

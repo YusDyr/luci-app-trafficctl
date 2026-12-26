@@ -12,7 +12,8 @@
 // after the clients its file names. Keys starting with _ in a del_client file
 // steer the call instead of being replied: "_rc": <status> fails it (the ban
 // still lands, as hostapd does for a client not associated), "_ban": false
-// lands no ban.
+// lands no ban. One with ban_time 0 only disconnects: the client leaves that
+// object's get_clients.
 
 let fs = require('fs');
 let ubus = require('ubus');
@@ -26,6 +27,9 @@ const ARGS = {
 	'service.list': { name: '', verbose: true },
 	'network.rrdns.lookup': { addrs: [], timeout: 0, limit: 0, server: [] },
 	'hostapd.*.del_client': { addr: '', reason: 0, deauth: true, ban_time: 0 },
+	'session.login': { username: '', password: '', timeout: 0 },
+	'session.destroy': { ubus_rpc_session: '' },
+	'iwinfo.info': { device: '' },
 	'session.info': { ubus_rpc_session: '' },
 	'session.get': { ubus_rpc_session: '', keys: [] },
 };
@@ -58,7 +62,7 @@ for (let path in fs.glob(dir + '/*@*.json')) {
 	objects[m[1]][m[2]] = json(fs.readfile(path));
 }
 
-let bans = {};
+let bans = {}, kicked = {};
 
 function strip(o) {
 	let r = {};
@@ -83,6 +87,14 @@ for (let obj in objects) {
 				// procd filters "service list" by name itself.
 				if (o == 'service' && me == 'list' && req.args.name)
 					return exists(reply, req.args.name) ? { [req.args.name]: reply[req.args.name] } : {};
+				if (me == 'del_client' && req.args.ban_time === 0) {
+					kicked[o] ??= {};
+					kicked[o][req.args.addr] = true;
+					return strip(reply);
+				}
+				if (me == 'get_clients')
+					for (let mac in kicked[o] ?? {})
+						delete reply.clients[mac];
 				if (me == 'del_client') {
 					bans[o] ??= [];
 					if (reply?._ban !== false && type(req.args.addr) == 'string')

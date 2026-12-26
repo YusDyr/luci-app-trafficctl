@@ -73,6 +73,18 @@ var callConfigSet = rpc.declare({
 	params: ['enabled', 'default_mode', 'sw', 'hw', 'poll_interval', 'avg_window']
 });
 
+var callGroupLimit = rpc.declare({
+	object: 'luci.trafficctl',
+	method: 'group_limit',
+	params: ['group', 'down', 'up']
+});
+
+var callGroupLink = rpc.declare({
+	object: 'luci.trafficctl',
+	method: 'group_link',
+	params: ['down', 'up']
+});
+
 var RATE_PRESETS = [
 	{v:'0',      l: _('Off')},
 	{v:'1000',   l:_('1 Mbit/s')},
@@ -145,6 +157,85 @@ return view.extend({
 			return {label: label, body: body, el: E('div', {}, [label, body])};
 		}
 
+
+		var groupSection = mkCollapsible(_('Device Groups'), null, true);
+		loadGroupsUI(groupSection.body);
+		settingsBody.appendChild(groupSection.el);
+
+		function loadGroupsUI(container) {
+			var msg = E('div', {'style':'font-size:12px;margin-top:8px;color:var(--tc-muted)'}, _('Loading…'));
+			var body = E('div', {});
+			container.appendChild(body);
+			container.appendChild(msg);
+
+			function say(text, colour) {
+				msg.textContent = text;
+				msg.style.color = colour;
+			}
+			function reload() {
+				return common.callGroupStatus('').then(render).catch(function(e) {
+					say('✗ ' + e.message, 'var(--tc-err)');
+				});
+			}
+			// A change restarts SQM, which takes a few seconds.
+			function run(call) {
+				var btns = body.querySelectorAll('button');
+				btns.forEach(function(b) { b.disabled = true; });
+				say(_('Saving…'), 'var(--tc-muted)');
+				call.then(function(res) {
+					var ok = !!(res && res.ok), text = (res && res.msg) || '?';
+					return reload().then(function() {
+						say((ok ? '✓ ' : '✗ ') + text, !ok ? 'var(--tc-err)' : res.active === 'both' ? 'var(--tc-ok)' : 'var(--tc-warn)');
+					});
+				}).catch(function(e) {
+					btns.forEach(function(b) { b.disabled = false; });
+					say('✗ ' + e.message, 'var(--tc-err)');
+				});
+			}
+			function kbit(input) {
+				var v = parseFloat(input.value);
+				return (isNaN(v) || v < 0) ? 0 : Math.min(Math.round(v * 1000), RPC_INT_MAX);
+			}
+			function speedInput(k) {
+				return E('input', { 'type': 'number', 'min': '0', 'step': 'any', 'class': 'tg-input tg-input--chat',
+					'style': 'width:6em', 'value': k / 1000 });
+			}
+			function speedRow(title, down, up, save) {
+				var d = speedInput(down), u = speedInput(up);
+				var b = E('button', { 'class': 'cbi-button cbi-button-apply' }, _('Save'));
+				b.addEventListener('click', function() { run(save(kbit(d), kbit(u))); });
+				return E('div', {'class':'tg-row'}, [
+					E('b', {'style':'min-width:9em;font-size:12px'}, title), mkLabel('↓'), d, mkLabel('↑'), u, mkLabel(_('Mbit/s')), b
+				]);
+			}
+			function members(g) {
+				return E('div', {'style':'display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0 9em'}, g.devices.map(function(dev) {
+					var b = E('button', { 'class': 'cbi-button', 'title': _('Move to Silver') }, '✕');
+					b.addEventListener('click', function() { run(common.callGroupSet(dev.mac, 'silver')); });
+					var name = E('span', {'style':'font-size:12px;margin-right:4px'});
+					name.textContent = (dev.name || dev.ip || dev.mac) + (dev.name && dev.ip ? ' (' + dev.ip + ')' : '');
+					return E('span', {}, [name, b]);
+				}));
+			}
+			function render(st) {
+				var by = {}, link = st.link || { down: 0, up: 0 };
+				st.groups.forEach(function(g) { by[g.group] = g; });
+				while (body.firstChild) body.removeChild(body.firstChild);
+				body.appendChild(speedRow('🌐 ' + _('Uplink speed'), link.down, link.up, callGroupLink));
+				common.GROUPS.forEach(function(def) {
+					var g = by[def.v];
+					body.appendChild((def.v === 'platinum')
+						? E('div', {'class':'tg-row'}, [E('b', {'style':'min-width:9em;font-size:12px'}, def.l), mkLabel(_('No limit, goes first'))])
+						: speedRow(def.l, g.down, g.up, function(d, u) { return callGroupLimit(def.v, d, u); }));
+					if (g.devices.length) body.appendChild(members(g));
+				});
+				body.appendChild(E('div', {'style':'font-size:11px;color:var(--tc-muted);margin-top:8px'},
+					_('All devices of a group together stay under its limit; 0 is no limit. Every device is in Silver until you move it: open it on the Devices page and pick a group. Set the uplink speed a little below what a speed test shows, and again when the router joins another network.')));
+				if (st.active === 'both') say('✓ ' + _('The groups are working.'), 'var(--tc-ok)');
+				else say('⚠ ' + _('The groups are not fully working:') + ' ' + st.reason, 'var(--tc-warn)');
+			}
+			reload();
+		}
 
 		var tgSection = mkCollapsible(_('Telegram Bot'), null, false);
 		var tgLoaded = false;

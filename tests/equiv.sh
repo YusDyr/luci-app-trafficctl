@@ -206,6 +206,11 @@ NEWMAC='ACTION=add MACADDR=02:00:00:00:00:99 IPADDR=192.168.0.99 HOSTNAME=newbie
 # (tmp/bot.log: name, arguments and caller variables; the summary is not
 # logged, as the two sides' 5 s device cache need not expire at the same
 # moments), the offset file and the log lines.
+# Not compared, because the port added them after v1.30.0: the command list
+# (setMyCommands), the rows of the kick, group, custom speed and rename buttons, and
+# the help lines of the new commands; the curl mock leaves them out of the log,
+# and the poll timeout, which is fixed now.
+# tests/test_telegram_bot.sh covers them.
 BOTF='tmp/curl.log,tmp/bot.log,tmp/trafficctl_tg_offset,tmp/logger.log'
 TGDEVS='[{"ip":"192.168.0.101","name":"Kitchen tablet","conn_type":"5G","blocked":false,"wifi_blocked":false,"rate_limit_kbit":0,"shape_kbit":0},{"ip":"192.168.0.102","name":"TV (4K)","conn_type":"lan1","blocked":true,"wifi_blocked":false,"rate_limit_kbit":8000,"rate_limit_kbit_up":2000,"shape_kbit":0},{"ip":"192.168.0.103","name":"","conn_type":"2.4G","blocked":false,"wifi_blocked":true,"rate_limit_kbit":3000,"rate_limit_kbit_up":0,"shape_kbit":5000,"shape_kbit_up":5000},{"ip":"192.168.0.104","name":"Пётр'"'"'s phone","conn_type":"wifi","blocked":false,"wifi_blocked":false,"rate_limit_kbit":0,"shape_kbit":4000,"shape_kbit_up":1000},{"ip":"192.168.0.105","name":"averyveryverylongname","conn_type":"routed","blocked":"1","wifi_blocked":"0","rate_limit_kbit":"0","shape_kbit":0}]'
 # shellcheck disable=SC2034 # read by the bot-status-clean case
@@ -521,9 +526,6 @@ bot-actions | text+$BOTF | router-24.10 | sh:lbot | nbot | botcfg; upd "$(cbq 1 
 bot-action-replies | text+$BOTF | router-24.10 | sh:lbot | nbot | botcfg; echo '{"ok":true}' > "$W/root/tmp/tg.reply.trafficctl-block"; echo '{"ok":false,"msg":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}' > "$W/root/tmp/tg.reply.trafficctl-ratelimit"; echo 'not json' > "$W/root/tmp/tg.reply.trafficctl-shape"; upd "$(cbq 1 4242 act:block:192.168.0.101),$(cbq 2 4242 act:limit:192.168.0.101:2000),$(cbq 3 4242 act:shape:192.168.0.101:1000)"
 bot-callback-bad | text+$BOTF | router-24.10 | sh:lbot | nbot | botcfg; upd "$(cbq 1 4242 act:menu:192.168.1),$(cbq 2 4242 act:limit:192.168.0.101:5k),$(cbq 3 4242 act:bogus:192.168.0.101),$(cbq 4 4242 garbage),$(cbq 5 999 act:block:192.168.0.101)" "$(cbq 6 4242 act:back),$(cbq 7 4242 act:menu),$(cbq 8 4242 act:back:anything)"
 bot-offset | text+$BOTF | router-24.10 | sh:lbot | nbot | botcfg; echo 41 > "$W/root/tmp/trafficctl_tg_offset"; upd "" "$(msg 50 4242 /help),$(msg 52 4242 /nope)" '{"message":{"chat":{"id":4242},"text":"/help"}}'
-bot-poll-low | text+$BOTF | router-24.10 | sh:lbot | nbot | botcfg poll_interval=1; upd ""
-bot-poll-nan | text+$BOTF | router-24.10 | sh:lbot | nbot | botcfg poll_interval=fast; upd ""
-bot-poll-high | text+$BOTF | router-24.10 | sh:lbot | nbot | botcfg poll_interval=25; upd ""
 bot-disabled | text+$BOTF | router-24.10 | sh:lbot | nbot | botcfg enabled=0
 bot-no-token | text+$BOTF | router-24.10 | sh:lbot | nbot | botcfg bot_token=
 bot-no-chat | text+$BOTF | router-24.10 | sh:lbot | nbot | botcfg; uci delete trafficctl.telegram.chat_id; uci commit trafficctl
@@ -785,11 +787,14 @@ cat > "$W/bin/curl" <<EOF
 import json, os, re, signal, sys
 root = "$W/root"
 url, body, argv = '', '', sys.argv[1:]
+cfg = sys.stdin.read() if '-' in argv else ''
 for i, a in enumerate(argv):
     if a in ('-d', '--data', '--data-raw') and i + 1 < len(argv):
         body = argv[i + 1]
-if '-' in argv:
-    for line in sys.stdin.read().splitlines():
+# One run may hold several requests, separated by \`next\`.
+for part in re.split('(?m)^next\$', cfg):
+    out = '/dev/stdout'
+    for line in part.splitlines():
         m = re.match(r'^(\\S+) = "(.*)"\$', line)
         if not m:
             continue
@@ -798,27 +803,43 @@ if '-' in argv:
             url = v
         elif m.group(1) in ('data', 'data-raw'):
             body = v
-try:
-    body = json.dumps(json.loads(body), sort_keys=True, ensure_ascii=False)
-except ValueError:
-    pass
-with open(root + '/tmp/curl.log', 'a') as f:
-    f.write('url=%s body=%s\\n' % (url, body))
-# ── telegram bot ── getUpdates replies come from root/tmp/tg.updates, one
-# per line; past the last, the bot's process group is ended.
-if url.endswith('/getUpdates') and os.path.exists(root + '/tmp/tg.updates'):
-    n = int(open(root + '/tmp/tg.n').read()) if os.path.exists(root + '/tmp/tg.n') else 0
-    q = open(root + '/tmp/tg.updates').read().splitlines()
-    if n >= len(q):
-        os.killpg(os.getpgrp(), signal.SIGTERM)
-    open(root + '/tmp/tg.n', 'w').write(str(n + 1))
-    sys.stdout.write(q[n])
-    sys.exit(0)
-# ── end telegram bot ──
-try:
-    sys.stdout.write(open(root + '/tmp/curl.reply').read())
-except OSError:
-    sys.stdout.write('{"ok":true,"result":{}}')
+        elif m.group(1) == 'output':
+            out = v
+    try:
+        b = json.loads(body)
+        if url.endswith('/getUpdates') and isinstance(b, dict):
+            b.pop('timeout', None)
+        if url.rsplit('/', 1)[-1] in ('sendMessage', 'editMessageText') and isinstance(b, dict):
+            kb = b.get('reply_markup', {})
+            if 'inline_keyboard' in kb:
+                rows = [[c for c in r if not re.match('act:(silver|gold|platinum|kick|asklimit|askshape|rename):', c['callback_data'])]
+                        for r in kb['inline_keyboard']]
+                kb['inline_keyboard'] = [r for r in rows if r]
+            b['text'] = '\\n'.join(l for l in b.get('text', '').split('\\n')
+                                  if not re.match('/(blocked|router|usage|groups|alerts|reboot) ', l))
+        body = json.dumps(b, sort_keys=True, ensure_ascii=False)
+    except ValueError:
+        pass
+    with open(root + '/tmp/curl.log', 'a') as f:
+        if not url.endswith('/setMyCommands'):
+            f.write('url=%s body=%s\\n' % (url, body))
+    # ── telegram bot ── getUpdates replies come from root/tmp/tg.updates, one
+    # per line; past the last, the bot's process group is ended.
+    if url.endswith('/getUpdates') and os.path.exists(root + '/tmp/tg.updates'):
+        n = int(open(root + '/tmp/tg.n').read()) if os.path.exists(root + '/tmp/tg.n') else 0
+        q = open(root + '/tmp/tg.updates').read().splitlines()
+        if n >= len(q):
+            os.killpg(os.getpgrp(), signal.SIGTERM)
+        open(root + '/tmp/tg.n', 'w').write(str(n + 1))
+        sys.stdout.write(q[n])
+        continue
+    # ── end telegram bot ──
+    if out != '/dev/stdout':
+        continue
+    try:
+        sys.stdout.write(open(root + '/tmp/curl.reply').read())
+    except OSError:
+        sys.stdout.write('{"ok":true,"result":{}}')
 EOF
 # ── end notifications ──
 # ── telegram bot ──
@@ -1198,8 +1219,9 @@ PORTED=$(awk '/^const commands = \{/ { f = 1; next } f && /^\};/ { f = 0 }
     "$UC_REPO/trafficctl/files/usr/sbin/trafficctl" | tr '\n' ' ')
 case " $PORTED " in *" totals "*) ;; *) echo "FAIL: no ported commands found in the CLI ($PORTED)"; exit 1 ;; esac
 # ── notifications ──
-# `notify` is new in the CLI, not a port: v1.30.0 has no script for it.
-PORTED=$(printf '%s\n' $PORTED | grep -vx notify | tr '\n' ' ')
+# `notify`, `group` and `router` are new in the CLI, not ports: v1.30.0 has no script
+# for them.
+PORTED=$(printf '%s\n' $PORTED | grep -vxE 'notify|group|router' | tr '\n' ' ')
 # ── end notifications ──
 # The hotplug hooks' commands replace hook code, not a script the plugin
 # runs: compared in the CLI cases above.
@@ -1491,7 +1513,8 @@ covered=$(printf '%s\n' "$RPCD_CASES" | awk -F'|' 'NF > 3 { gsub(/[[:space:]]/, 
 for m in $(rpcd_uc "$NPLUGIN" list | jq -r 'keys[]'); do
     # ── notifications ── new in 1.31, no v1.30.0 method to compare with
     # (tests/test_notify.sh covers them)
-    case "$m" in notify_*) continue ;; esac
+    # and the device groups (tests/test_group.sh) and router status (tests/test_router.sh)
+    case "$m" in notify_*|group_*|router_status) continue ;; esac
     # ── end notifications ──
     printf '%s\n' "$covered" | grep -qx "$m" ||
         { FAIL=$((FAIL + 1)); echo "FAIL: rpcd method $m has no equivalence case"; }
