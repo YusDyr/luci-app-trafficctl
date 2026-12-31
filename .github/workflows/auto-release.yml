@@ -306,7 +306,7 @@ jobs:
             echo ""
             echo "| Combination | Packages |"
             echo "|-------------|----------|"
-            echo "| with LuCI (the default) | all six |"
+            echo "| with LuCI (the default) | all six files, in one command (\`luci-app-trafficctl\` alone does not contain the others) |"
             echo "| everything, no LuCI | all but \`luci-app-trafficctl\` |"
             echo "| smaller, no LuCI | \`trafficctl\` plus only the parts you use, e.g. \`trafficctl\` + \`trafficctl-shaper\` on a wired router that shapes |"
             echo ""
